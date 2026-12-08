@@ -567,6 +567,19 @@ def test_the_time_of_the_permission_is_kept_with_it_and_none_is_made_up(lib, slu
     assert 'consent_confirmed_at' not in data
 
 
+def test_the_optional_statements_come_back_with_the_clip_and_are_not_remembered(lib, slug):
+    paths = lib.keep(slug, complete_take(adult_use_confirmed=True, speaker_adult_confirmed=True))
+    back = lib.load_kept(slug)[0]
+    assert back.meta['adult_use_confirmed'] is True and back.meta['speaker_adult_confirmed'] is True
+    assert not back.changed
+    assert 'adult' not in json.dumps(lib.speakers()[slug])
+    data = json.loads(paths['sidecar'].read_text(encoding='utf-8'))
+    data['speaker_adult_confirmed'] = 'yes'                       # only true itself is a yes
+    paths['sidecar'].write_text(json.dumps(data), encoding='utf-8')
+    back = lib.load_kept(slug)[0]
+    assert back.meta['adult_use_confirmed'] is True and back.meta['speaker_adult_confirmed'] is False
+
+
 # ---- what cannot come in -----------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize('field, value, reason', [

@@ -5,6 +5,25 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-08
+
+### Added
+
+- **Two optional statements on the Clip page,** off unless ticked: the speaker agrees to the voice being used for adult
+  (18+) content, and the speaker confirms they are 18 or older. Like the permission box, they are never remembered and
+  come off when the permission does, or when the origin or allowed use changes. A clip's details on disk have them only
+  when they are ticked, and they go with the clip to Voice Lab. From Voice Lab 1.1.0, an app with 18+ content (such as
+  Altera with its separate 18+ add-on) speaks with a voice made from the clip only when both were ticked. See
+  [the clip format](docs/clip-format.md#the-sidecar).
+
+### Fixed
+
+- Stopping a long recording needs less memory: the recording is no longer held three times over while it is put together
+  (about 1 GB at the peak for a 15-minute stereo take before).
+- Two saves of the settings at once (two Voice Slate windows, say) can no longer write into the same unfinished file.
+- Voice Slate asks the other Fel's apps for their identity first when it looks for them, as the apps of this suite now
+  answer that at once.
+
 ## [1.0.1] - 2026-11-27
 
 ### Added
@@ -520,7 +539,9 @@ The first public release.
 - The limiter's ceiling also holds for the saved 24 kHz file: resampling can push a peak over it, so the limiter runs
   once more after resampling.
 
-[Unreleased]: ../../compare/v1.0.0...HEAD
+[Unreleased]: ../../compare/v1.1.0...HEAD
+[1.1.0]: ../../compare/v1.0.1...v1.1.0
+[1.0.1]: ../../compare/v1.0.0...v1.0.1
 [1.0.0]: ../../compare/v0.7.0...v1.0.0
 [0.7.0]: ../../compare/v0.6.0...v0.7.0
 [0.6.0]: ../../compare/v0.5.0...v0.6.0

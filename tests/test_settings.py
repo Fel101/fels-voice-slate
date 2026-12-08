@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 
@@ -42,6 +43,24 @@ def test_save_and_update_keep_other_keys_and_create_the_folder(tmp_path):
     settings.update({'ffmpeg': None}, path)
     assert 'ffmpeg' not in settings.load(path)
     assert not list(path.parent.glob('*.tmp'))
+
+
+def test_a_save_that_fails_leaves_the_file_and_no_unfinished_copy(tmp_path, monkeypatch):
+    path = tmp_path / 'settings.json'
+    settings.save({'root': 'C:/clips'}, path)
+    monkeypatch.setattr(settings.os, 'replace', lambda *a: (_ for _ in ()).throw(PermissionError('in use')))
+    with pytest.raises(PermissionError):
+        settings.save({'root': 'D:/other'}, path)
+    assert settings.load(path) == {'root': 'C:/clips'} and not list(tmp_path.glob('*.tmp'))
+
+
+def test_two_saves_at_once_write_into_files_of_their_own(tmp_path, monkeypatch):
+    path, names = tmp_path / 'settings.json', []
+    real = settings.os.replace
+    monkeypatch.setattr(settings.os, 'replace', lambda tmp, target: (names.append(Path(tmp).name), real(tmp, target)))
+    settings.save({'a': 1}, path)
+    settings.save({'a': 2}, path)
+    assert len(set(names)) == 2 and all(name.endswith('.tmp') for name in names)
 
 
 def test_a_damaged_file_is_moved_aside_rather_than_overwritten(tmp_path):

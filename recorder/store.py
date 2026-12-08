@@ -69,6 +69,10 @@ RELEASE_SCHEMA = 'voice-slate-release-v1'
 RELEASE_WARNING_DAYS = 30           # a release this close to running out is mentioned
 # How much of the allowed use goes in the line inside a clip's audio file. libsndfile keeps all of a file's texts in 8 KB.
 PERMISSION_USE_CHARS = 400
+# Two optional statements beside the permission, off unless ticked and never remembered: the speaker's yes to the voice
+# being used for adult (18+) content, and the speaker's confirmation that they are 18 or older. The sidecar has each one
+# only when it is ticked, and an app with 18+ content uses a voice made from the clip only when it has both.
+ADULT_STATEMENTS = ('adult_use_confirmed', 'speaker_adult_confirmed')
 # What Keep works out afresh each time. Anything else among a take's flags is a fact about how it was recorded.
 WORKED_OUT_FLAGS = {'recovered', 'imported', 'clipped', 'edited', 'filtered', 'cleaned', 'level_changed', 'limited'}
 RESERVED_NAMES = {'CON', 'PRN', 'AUX', 'NUL', *(f'COM{n}' for n in range(10)), *(f'LPT{n}' for n in range(10))}
@@ -249,7 +253,8 @@ def _work_of(take):
     history, meta = take.history, take.meta
     text = ('transcript', 'origin', 'allowed_use', 'source_url', 'notes')
     return {'edits': history.edits, 'chain': history.chain, 'fade_ms': history.fade_ms, 'purpose': meta.get('purpose'),
-            **{key: str(meta.get(key) or '').strip() for key in text}}
+            **{key: str(meta.get(key) or '').strip() for key in text},
+            **{key: meta.get(key) is True for key in ADULT_STATEMENTS}}
 
 
 def _split_of(data):
@@ -352,6 +357,8 @@ class Take:
         self.meta.setdefault('origin', '')
         self.meta.setdefault('allowed_use', '')
         self.meta.setdefault('consent_confirmed', False)
+        for key in ADULT_STATEMENTS:
+            self.meta.setdefault(key, False)
         self.meta.setdefault('source_url', '')
         self.meta.setdefault('notes', '')
 
@@ -1356,6 +1363,7 @@ class Library:
                           'purpose': ac.purpose_of(data.get('purpose')).key,
                           'consent_confirmed': bool(data.get('consent_confirmed')),
                           'consent_confirmed_at': confirmed_at if isinstance(confirmed_at, str) else '',
+                          **{key: data.get(key) is True for key in ADULT_STATEMENTS},
                           'saved_transcript': text['transcript'], 'label': label, 'saved_label': label,
                           'script_line': self._script_line(data, status)})
         take.meta['markers'] = _markers_of(data, frames / rate if rate else None)
@@ -1588,6 +1596,9 @@ class Library:
             sidecar['consent_confirmed_at'] = confirmed_at
         if take.meta.get('consent_batch'):          # the statement was made once, for this many takes together
             sidecar['consent_batch'] = take.meta['consent_batch']
+        for key in ADULT_STATEMENTS:                # the optional statements, only when ticked
+            if take.meta.get(key) is True:
+                sidecar[key] = True
         release = self.release(slug)
         if release:                                 # what the permission rests on, when a signed release is on record
             sidecar['release'] = {'file': f"{RELEASE_FOLDER}/{release['file']}" if release['file'] else None,
@@ -1684,7 +1695,8 @@ class Library:
             'confirmed_words': take.confirmed_words,
             'draft_key': take.draft_key if isinstance(take.draft_key, str) else None,
             **kept,
-            # No permission tick: it is never remembered, and is given again when the clip is kept.
+            # No permission tick and no optional statements: they are never remembered, and are given again when the
+            # clip is kept.
         }
 
     def _restore_autosave(self, take, master):
@@ -1725,7 +1737,7 @@ class Library:
         if take.kept:
             # The sidecar's permission was given for what it says. New words for the same clip need it given again.
             if any(meta.get(key, '').strip() != take.meta[key].strip() for key in ('origin', 'allowed_use')):
-                take.meta.update(consent_confirmed=False, consent_confirmed_at='')
+                take.meta.update(consent_confirmed=False, consent_confirmed_at='', **dict.fromkeys(ADULT_STATEMENTS, False))
         else:
             meta['label'] = _label_of(data)         # a kept take's label and markers went straight into its sidecar
             meta['markers'] = _markers_of(data, take.seconds)

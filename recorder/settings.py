@@ -148,9 +148,16 @@ def save(data, path=None):
         except (OSError, ValueError):
             stamp = dt.datetime.now().strftime('%Y%m%d-%H%M%S')
             os.replace(path, path.with_name(f'{path.name}.damaged-{stamp}'))
-    tmp = path.with_name(path.name + '.tmp')
-    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
-    os.replace(tmp, path)
+    # A name of its own, so two saves at once (two windows, say) never write into the same unfinished file.
+    handle, name = tempfile.mkstemp(dir=path.parent, prefix=path.name + '.', suffix='.tmp')
+    tmp = Path(name)
+    try:
+        with os.fdopen(handle, 'w', encoding='utf-8') as f:
+            f.write(json.dumps(data, indent=2, ensure_ascii=False) + '\n')
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def update(changes, path=None):

@@ -56,6 +56,17 @@ def test_bundle_is_exactly_the_kept_files_and_works_with_sockets_disabled(kept, 
             for path in session.lib.root.rglob('*') if path.is_file()} == original
 
 
+def test_the_optional_statements_travel_in_the_bundle(session, tmp_path):
+    take = record(session, 12.0)
+    fill(session)
+    session.workspace.set_meta(adult_use_confirmed=True, speaker_adult_confirmed=True)
+    session.keep()
+    path = handoff.Clip.from_take(take).check().write(session.lib.root, tmp_path / 'statements.voiceslate')
+    with zipfile.ZipFile(path) as bundle:
+        data = json.loads(bundle.read('clip.json').decode('utf-8'))
+    assert data['adult_use_confirmed'] is True and data['speaker_adult_confirmed'] is True
+
+
 @pytest.mark.parametrize(('changes', 'problem'), [
     ({'consent_confirmed': 1}, 'confirmed permission'),
     ({'transcript': ''}, 'no transcript'),

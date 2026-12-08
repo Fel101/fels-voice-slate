@@ -81,6 +81,18 @@ def test_stop_returns_the_audio_even_when_the_device_fails_to_close():
     assert backend.closed == 1
 
 
+def test_stop_joins_the_blocks_as_float32_once(monkeypatch):
+    capture = cap.Capture(FakeBackend())
+    capture.start()
+    capture._blocks = [np.full((480, 1), 0.5, dtype=np.float32), np.full((480, 1), 0.5, dtype=np.float32)]
+    real, joined = np.concatenate, []
+    monkeypatch.setattr(cap.np, 'concatenate', lambda blocks: joined.append(real(blocks)) or joined[-1])
+    samples = capture.stop()
+    assert samples.dtype == np.float32 and len(samples) == 960
+    assert np.shares_memory(samples, joined[0])             # not copied again after it was joined
+    assert capture._blocks == []
+
+
 def test_a_clean_stop_reports_no_close_error():
     backend = FakeBackend()
     capture = cap.Capture(backend)
