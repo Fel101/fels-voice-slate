@@ -13,7 +13,7 @@ from ..core import chain as chain_mod
 from ..core import reading
 from ..i18n import tr
 from ..session.workspace import kept_total, reading_of
-from ..store import LABEL_MAX
+from ..store import ADULT_STATEMENTS, LABEL_MAX
 from . import theme
 from .library import reading_said
 from .palette import PALETTE, color
@@ -43,6 +43,12 @@ def transcript_state(take):
 
 
 READING_COLOURS = {'changed': 'amber', 'missed': 'red', 'added': 'accent'}
+# The two optional statements beside the permission (store.ADULT_STATEMENTS), in the order they are shown.
+STATEMENT_WORDS = dict(zip(ADULT_STATEMENTS, (
+    'Optional: the speaker agrees to this voice being used for adult (18+) content',
+    'Optional: the speaker confirms they are 18 or older')))
+STATEMENT_TIP = ('Off unless ticked, and never remembered. An app with 18+ content uses a voice made from this clip only '
+                 'when both are ticked')
 
 
 def reading_html(check):
@@ -138,6 +144,18 @@ class ClipPage(QWidget):
         self.source_url = self._field(layout, 'Source URL (optional)', 'A link to the original, if there is one',
                                       'source_url')
         layout.addSpacing(4)
+        self.statements = {}
+        for key, words in STATEMENT_WORDS.items():
+            row = hbox(spacing=10)
+            box = QCheckBox()
+            box.setAccessibleName(words)
+            box.setToolTip(STATEMENT_TIP)
+            box.toggled.connect(lambda on, key=key: self._write(**{key: on}))
+            row.addWidget(box, 0, Qt.AlignmentFlag.AlignTop)
+            row.addWidget(label(words, 'muted', size=12, wrap=True), 1)
+            layout.addLayout(row)
+            self.statements[key] = box
+        layout.addSpacing(4)
         row = flow(spacing=4)                                   # two lines when a translation is too wide for one
         self.copy_text = button('Copy transcript', 'ghost', 'copy')
         self.copy_text.clicked.connect(lambda: self.copyRequested.emit('transcript'))
@@ -181,6 +199,8 @@ class ClipPage(QWidget):
             value = str(meta.get(key) or '')
             if edit.text() != value:
                 edit.setText(value)
+        for key, box in self.statements.items():
+            box.setChecked(meta.get(key) is True)
         name = str(meta.get('label') or '')
         if self.name_edit.text() != name:
             self.name_edit.setText(name)

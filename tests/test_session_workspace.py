@@ -259,6 +259,40 @@ def test_the_sidecar_says_when_the_box_was_ticked(session):
     assert json.loads(session.keep()['sidecar'].read_text(encoding='utf-8'))['consent_confirmed_at'] == moment
 
 
+def test_the_optional_statements_reach_the_sidecar_only_when_ticked(session):
+    take = record(session, 10.0)
+    fill(session)
+    data = json.loads(session.keep()['sidecar'].read_text(encoding='utf-8'))
+    assert not set(store.ADULT_STATEMENTS) & set(data)
+    session.workspace.set_meta(adult_use_confirmed=True, speaker_adult_confirmed=1)
+    assert take.meta['speaker_adult_confirmed'] is True
+    assert take.changed                                 # ticked on a kept clip: keeping it again writes them
+    data = json.loads(session.keep()['sidecar'].read_text(encoding='utf-8'))
+    assert data['adult_use_confirmed'] is True and data['speaker_adult_confirmed'] is True
+    session.workspace.set_meta(speaker_adult_confirmed=False)
+    data = json.loads(session.keep()['sidecar'].read_text(encoding='utf-8'))
+    assert data['adult_use_confirmed'] is True and 'speaker_adult_confirmed' not in data
+
+
+@pytest.mark.parametrize('change', [{'consent_confirmed': False}, {'allowed_use': 'something else entirely'},
+                                    {'origin': 'somewhere else'}])
+def test_the_optional_statements_go_when_the_permission_does(session, change):
+    take = record(session, 10.0)
+    fill(session)
+    session.workspace.set_meta(adult_use_confirmed=True, speaker_adult_confirmed=True)
+    session.workspace.set_meta(**change)
+    assert take.meta['adult_use_confirmed'] is False and take.meta['speaker_adult_confirmed'] is False
+
+
+def test_a_new_take_starts_with_the_optional_statements_off(session):
+    record(session, 10.0)
+    fill(session)
+    session.workspace.set_meta(adult_use_confirmed=True, speaker_adult_confirmed=True)
+    session.keep()
+    take = record(session, 10.0)
+    assert take.meta['adult_use_confirmed'] is False and take.meta['speaker_adult_confirmed'] is False
+
+
 # ---- what a load can survive --------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize('field, value', [('created', None), ('created', 12345), ('created', 'not a date'),

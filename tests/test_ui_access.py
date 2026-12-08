@@ -388,6 +388,20 @@ def test_ticking_the_box_beside_keep_is_the_permission(window, session):
     assert take.meta['consent_confirmed'] is True
 
 
+def test_the_optional_statements_are_their_own_boxes_on_the_clip_page(window, session):
+    take = record(session, 12.0)
+    fill(session)
+    window.flush()
+    boxes = window.inspector.clip.statements
+    assert list(boxes) == ['adult_use_confirmed', 'speaker_adult_confirmed']
+    assert not any(box.isChecked() for box in boxes.values())
+    boxes['adult_use_confirmed'].setChecked(True)
+    assert take.meta['adult_use_confirmed'] is True and take.meta['speaker_adult_confirmed'] is False
+    session.workspace.set_meta(consent_confirmed=False)
+    window.flush()
+    assert not boxes['adult_use_confirmed'].isChecked()
+
+
 def test_the_box_follows_the_take_in_front_and_is_never_carried_over(window, session):
     first = record(session, 12.0)
     fill(session)

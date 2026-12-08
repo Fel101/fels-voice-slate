@@ -40,7 +40,7 @@ CALLS = {'end', 'label', 'caption', 'button', 'chip', 'set_chip', 'setToolTip', 
 NAMES = {'STATEMENT', 'EMPTY_TEXT', 'OUT_OF_REACH_TEXT', 'INTRO', 'SPEC', 'TABS', 'THEME_NAMES', 'MOUSE_ROWS', 'SHORTCUT_GROUPS',
          'STATES', 'SOURCES', 'STATUS_WORDS', 'GLYPH_WORDS', 'ORDERS', 'SHOWN', 'CHOICE_TIPS', 'SENTENCE',
          'WHERE_THE_LEVEL_IS', 'REFUSALS', 'LAYOUTS', 'SPLITS', 'STOP_TIP', 'STOP_COPY_TIP', 'MONTHS',
-         'NEEDS_FFMPEG', 'NEEDS_PYSIDE', 'NOT_FOUND', 'QT_FILE_LABELS'}
+         'NEEDS_FFMPEG', 'NEEDS_PYSIDE', 'NOT_FOUND', 'QT_FILE_LABELS', 'STATEMENT_WORDS', 'STATEMENT_TIP'}
 SKIP = {'F9', 'muted', 'dim', 'ghost', 'primary', 'link', 'danger', 'amber', 'violet', 'green', 'red', 'gray', 'text',
         'Record      F9', 'Reading check: {count} place differ'}
 DISPLAY_CALLS = {'status', 'notice', 'confirm', 'setText', 'setAccessibleName', 'setAccessibleDescription', 'setToolTip',

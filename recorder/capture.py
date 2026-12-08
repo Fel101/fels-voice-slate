@@ -398,7 +398,9 @@ class Capture:
             blocks, self._blocks = self._blocks, []
         if not blocks:
             return np.zeros((0, self.channels), dtype=np.float32)
-        x = np.concatenate(blocks).astype(np.float32)
+        x = np.concatenate(blocks)
+        del blocks          # the joined copy is all that is kept: a long take is not held twice while it is converted
+        x = x.astype(np.float32, copy=False)
         return x[:, 0] if self.channels == 1 else x
 
     def close(self):
