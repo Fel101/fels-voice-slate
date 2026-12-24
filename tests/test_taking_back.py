@@ -167,12 +167,12 @@ def test_nothing_is_sent_or_exported_while_it_is_not_saved(window, session, dial
 
 def test_the_boxes_in_the_window_take_it_back(window, session, kept):
     window.flush()
-    window.inspector.clip.statements['speaker_adult_confirmed'].setChecked(False)
+    window.inspector.ready.statements['speaker_adult_confirmed'].setChecked(False)
     assert 'speaker_adult_confirmed' not in said(kept) and said(kept)['consent_confirmed'] is True
     window.inspector.ready.consent.setChecked(False)
     window.flush()
     assert said(kept)['consent_confirmed'] is False
-    assert not window.inspector.clip.statements['adult_use_confirmed'].isChecked()
+    assert not window.inspector.ready.statements['adult_use_confirmed'].isChecked()
 
 
 def test_opening_another_take_takes_nothing_back(window, session, kept):

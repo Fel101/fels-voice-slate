@@ -12,6 +12,12 @@ the project uses [Semantic Versioning](https://semver.org/).
   them as **No permission**, and can show only them. For a speaker it also covers kept clips the list could not load. The day is
   noted in each clip's details. Voices, datasets and copies already made are not reached.
 
+### Changed
+
+- **The two optional 18+ boxes are beside the permission box,** on the Keep card. They were at the end of the Clip page, where the
+  usual window cut the second one off and a German window showed neither. In a small window the card lists two things to do and
+  folds the rest away, so that it is no longer squeezed.
+
 ### Fixed
 
 - **Taking a permission back on a kept clip lasts.** Unticking the permission box, or one of the two 18+ boxes, changed only the

@@ -34,9 +34,9 @@ To keep the program on the taskbar, pin the desktop icon (right-click it) rather
 | Area | What it holds |
 |---|---|
 | **Top bar** | Record (`F9`), Play (`Space`), Stop, Loop (`L`); the clock; the source (Microphone or System audio), the device, and which input of it when it has several; the Arm button; the level meter; and the gear menu with Settings, Import, the speaker's commands, Move take to speaker, Save a copy, Export manifest, Export dataset, Split at pauses, the commands for several takes, Load script, Open output folder and more. |
-| **Left** | The speaker, what new takes are for, a box that filters the takes, and that speaker's takes. Each take shows a small waveform, its label (or its number and length, until you name it), when it was made, and a status: *Recording*, *In review* (the take that is open), *Kept*, *Changed* (kept, with changes the kept clip does not have yet), *Not kept*, or *Not saved* (the original could not be written yet). Hover over a take to see its length, when and from where it was made, and the start of its transcript. Right-click a take for its menu. See [Naming and finding takes](#naming-and-finding-takes), [Moving a take](#moving-a-take-to-another-speaker), and [Sharing your clips](#sharing-your-clips) for dragging a kept clip out of the window. |
+| **Left** | The speaker, what new takes are for, a box that filters the takes, and that speaker's takes. Each take shows a small waveform, its label (or its number and length, until you name it), when it was made, and a status: *Recording*, *In review* (the take that is open), *Kept*, *Changed* (kept, with changes the kept clip does not have yet), *No permission* (kept, but the permission was taken back), *Not kept*, or *Not saved* (the original could not be written yet). Hover over a take to see its length, when and from where it was made, and the start of its transcript. Right-click a take for its menu. See [Naming and finding takes](#naming-and-finding-takes), [Moving a take](#moving-a-take-to-another-speaker), and [Sharing your clips](#sharing-your-clips) for dragging a kept clip out of the window. |
 | **Middle** | The editor: tools, the waveform, a spectrogram, an overview strip, the words of the take when it has a draft transcript, and a line with In, Out, Length, Playhead and Zoom. While recording it shows the live waveform and a take-length guide instead. |
-| **Right** | Four tabs, **Clip**, **Process**, **Check** and **Script**, and under them the **Ready to keep?** card with the permission box, Keep, Re-record, Discard and Open folder. |
+| **Right** | Four tabs, **Clip**, **Process**, **Check** and **Script**, and under them the **Ready to keep?** card with the permission box, the two optional 18+ boxes, Keep, Re-record, Discard and Open folder. |
 | **Bottom** | A status line, and the state of the optional extras (FFmpeg and draft transcripts). |
 
 When nothing is open, the middle of the window offers **Record** and **Import a recording**:
@@ -539,12 +539,13 @@ The **Ready to keep?** card lists what is still needed, with a count of the prob
   draft is a guess: listen and correct it;
 - the **origin** (where the recording came from) is entered;
 - the **allowed use** (what the voice may be used for) is entered;
-- you ticked **the permission box**, right above the Keep button: you have the right to use this voice for the allowed use
+- you ticked **the permission box**, above the Keep button: you have the right to use this voice for the allowed use
   stated, because it is your own voice or the speaker has given permission. The tick is a statement about what is written
-  there, so changing the origin or the allowed use clears it, on a kept clip as well, and it has to be given again. The same
-  goes for the two optional 18+ boxes on the **Clip** tab;
+  there, so changing the origin or the allowed use clears it, on a kept clip as well, and it has to be given again;
 - the transcript still matches the words after any cuts;
 - if the speaker has a [signed release](#a-speakers-signed-release) on record, it has not run out.
+
+In a small window the card lists two things to do and folds the rest into a line: **Show** opens it.
 
 Press **Keep clip** (`Ctrl+S`). If something is missing, a message lists it and nothing is written. Otherwise Voice
 Slate writes the mono WAV, in the format of the take's [purpose](#what-a-take-is-for), and the sidecar JSON next to the
@@ -560,6 +561,18 @@ edited), when you ticked the permission box, the label if the take has one, and 
 the Recycle Bin, after asking, so you can restore them from there. If the Recycle Bin cannot take them (a network folder,
 say), the program says so and offers to delete them permanently instead; it never does that without asking.
 
+### The two optional 18+ boxes
+
+Below the permission box are two more, for adult (18+) content. Most clips do not need them, and a clip can be kept without:
+
+- **The speaker agrees:** the speaker agrees to this voice being used for adult (18+) content.
+- **They are 18 or older:** the speaker confirms that they are.
+
+An app with 18+ content uses a voice made from the clip only when **both** are ticked. Like the permission box, they start empty,
+are never remembered, and come off when you change the origin or the allowed use, or take the permission off. Each one ticked is
+written in the clip's sidecar and goes with the clip to Voice Lab. Hover over a box to read the whole statement, and see
+[Responsible use](responsible-use.md#adult-18-content) before you tick either.
+
 ### Taking a permission back
 
 If a speaker changes their mind, withdraw their permission:
@@ -567,7 +580,7 @@ If a speaker changes their mind, withdraw their permission:
 - **For everything they have kept:** choose their name, then **Withdraw this speaker's permission...** in the gear menu, or
   right-click the speaker list. This also covers kept clips that could not be loaded into the list.
 - **For one clip or several:** right-click the take, or the takes you selected, and choose **Withdraw permission...**.
-- **For the clip that is open:** untick **the permission box**, or only one of the two optional 18+ boxes.
+- **For the clip that is open:** untick **the permission box**, or only one of the two optional 18+ boxes below it.
 
 None of these waits for **Update kept clip**: the clip's sidecar says so at once, with the day it was withdrawn, and it stays that
 way after a restart. The two 18+ boxes go with the permission. A take that is not kept loses its ticks.

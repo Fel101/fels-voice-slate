@@ -41,6 +41,18 @@ keep a proper written release as well. **Speaker details...** keeps it with thei
 it runs out. Once that date has passed, the program will not keep more clips of that speaker, and leaves theirs out of manifests
 and datasets. It cannot tell whether the file is genuine, and a record of a release is no substitute for reading it.
 
+### Adult (18+) content
+
+Two optional boxes under the permission box say that the speaker agrees to the voice being used for adult (18+) content, and that
+they are 18 or older. An app with 18+ content uses a voice made from the clip only when both are ticked.
+
+- **Ask for this by itself.** A general permission, or a wide allowed use, does not cover it. Ask the speaker in plain words,
+  have it written in their release, and write it in the allowed use.
+- **Leave them empty when in doubt.** A clip can be kept, and used for everything else, without them. The program cannot check
+  anyone's age or what they agreed to: they are your statements, like the permission.
+- **They open nothing in the list below.** Sexual material about a real person, or any of a minor, stays out whatever is ticked.
+- **They can be taken back** on their own, by unticking them, while the permission stays.
+
 ## Whose voice you can record
 
 **Your own.** You can record and use your own voice as you like, subject to the rules of the tools you use it with.

@@ -4,7 +4,7 @@ import html
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit,
-                               QScrollArea, QSizePolicy, QSlider, QStackedWidget, QWidget)
+                               QScrollArea, QSizePolicy, QSlider, QSpacerItem, QStackedWidget, QWidget)
 
 from .. import audio_core as ac
 from .. import clean
@@ -43,10 +43,13 @@ def transcript_state(take):
 
 
 READING_COLOURS = {'changed': 'amber', 'missed': 'red', 'added': 'accent'}
-# The two optional statements beside the permission (store.ADULT_STATEMENTS), in the order they are shown.
+# The two optional statements beside the permission (store.ADULT_STATEMENTS), in the order they are shown: the whole of each,
+# for its tooltip and a screen reader, and the few words that follow STATEMENT_HEAD on the card.
 STATEMENT_WORDS = dict(zip(ADULT_STATEMENTS, (
     'Optional: the speaker agrees to this voice being used for adult (18+) content',
     'Optional: the speaker confirms they are 18 or older')))
+STATEMENT_HEAD = 'Optional, for adult (18+) content:'
+STATEMENT_SHORT = dict(zip(ADULT_STATEMENTS, ('The speaker agrees', 'They are 18 or older')))
 STATEMENT_TIP = ('Off unless ticked, and never remembered. An app with 18+ content uses a voice made from this clip only '
                  'when both are ticked')
 
@@ -144,18 +147,6 @@ class ClipPage(QWidget):
         self.source_url = self._field(layout, 'Source URL (optional)', 'A link to the original, if there is one',
                                       'source_url')
         layout.addSpacing(4)
-        self.statements = {}
-        for key, words in STATEMENT_WORDS.items():
-            row = hbox(spacing=10)
-            box = QCheckBox()
-            box.setAccessibleName(words)
-            box.setToolTip(STATEMENT_TIP)
-            box.toggled.connect(lambda on, key=key: self._write(**{key: on}))
-            row.addWidget(box, 0, Qt.AlignmentFlag.AlignTop)
-            row.addWidget(label(words, 'muted', size=12, wrap=True), 1)
-            layout.addLayout(row)
-            self.statements[key] = box
-        layout.addSpacing(4)
         row = flow(spacing=4)                                   # two lines when a translation is too wide for one
         self.copy_text = button('Copy transcript', 'ghost', 'copy')
         self.copy_text.clicked.connect(lambda: self.copyRequested.emit('transcript'))
@@ -199,8 +190,6 @@ class ClipPage(QWidget):
             value = str(meta.get(key) or '')
             if edit.text() != value:
                 edit.setText(value)
-        for key, box in self.statements.items():
-            box.setChecked(meta.get(key) is True)
         name = str(meta.get('label') or '')
         if self.name_edit.text() != name:
             self.name_edit.setText(name)
@@ -747,6 +736,7 @@ class ScriptPage(QWidget):
 # ---- the Keep checklist -----------------------------------------------------------------------------------------------
 
 GLYPHS = {'ok': ('✓', 'green'), 'todo': ('○', 'dim'), 'bad': ('✕', 'red'), 'advice': ('!', 'amber')}
+SHORT_LINES = 2                     # how many things to do the Keep card lists in a short window; the rest fold into a line
 GLYPH_WORDS = {'ok': 'Done', 'todo': 'Still to do', 'bad': 'Problem', 'advice': 'Advice'}
 
 
@@ -779,9 +769,10 @@ def step_text(step, rules):
 
 
 class ReadyCard(QFrame):
-    """"Ready to keep?": what is still to do, advice that does not block, the permission box, and the Keep, Re-record and
-    Discard buttons. Always visible, so nothing is learned from a dialog after pressing Keep, and the permission is given
-    right beside the button it is for, however small the window is. The checks that already pass are folded into one line
+    """"Ready to keep?": what is still to do, advice that does not block, the permission box with the two optional 18+
+    statements that rest on it, and the Keep, Re-record and Discard buttons. Always visible, so nothing is learned from a
+    dialog after pressing Keep, and every statement about the voice is made in one place, right beside the button it is for,
+    however small the window is. The checks that already pass are folded into one line
     that opens the full list."""
 
     STATEMENT = ('I have the right to use this voice for the allowed use stated: it is my own voice, or the speaker has '
@@ -811,15 +802,29 @@ class ReadyCard(QFrame):
         layout.addLayout(head)
         self.rows = vbox(spacing=6)
         layout.addLayout(self.rows)
-        layout.addSpacing(4)
+        self.gap = QSpacerItem(0, 4)
+        layout.addItem(self.gap)
         statement = hbox(spacing=10)
         self.consent = QCheckBox()
+        self.consent.setStyleSheet('QCheckBox { spacing: 0; }')     # its words are beside it, in line with those below
         self.consent.setAccessibleName(self.STATEMENT)
         self.consent.setToolTip('Required before a clip can be kept. It is never remembered')
-        self.consent.toggled.connect(self._consent_toggled)
+        self.consent.toggled.connect(lambda on: self._stated(consent_confirmed=on))
         statement.addWidget(self.consent, 0, Qt.AlignmentFlag.AlignTop)
         statement.addWidget(label(self.STATEMENT, 'muted', size=12, wrap=True), 1)
         layout.addLayout(statement)
+        layout.addWidget(label(STATEMENT_HEAD, 'muted', size=12))
+        row = flow(spacing=12)                                  # two lines when a translation is too wide for one
+        self.statements = {}
+        for key, words in STATEMENT_WORDS.items():
+            box = QCheckBox(STATEMENT_SHORT[key])
+            box.setStyleSheet(f'QCheckBox {{ spacing: 8px; font-size: 12px; color: {PALETTE["muted"]}; }}')
+            box.setAccessibleName(words)
+            box.setToolTip(f'{tr(words)}. {tr(STATEMENT_TIP)}')
+            box.toggled.connect(lambda on, key=key: self._stated(**{key: on}))
+            row.addWidget(box)
+            self.statements[key] = box
+        layout.addLayout(row)
         self.keep = button('Keep clip     Ctrl+S', 'primary')
         self.keep.clicked.connect(self.keepRequested)
         layout.addWidget(self.keep)
@@ -855,9 +860,9 @@ class ReadyCard(QFrame):
             row.addWidget(action, 0, Qt.AlignmentFlag.AlignTop)
         return row
 
-    def _consent_toggled(self, on):
+    def _stated(self, **statement):
         if not self._loading:
-            self.session.workspace.set_meta(consent_confirmed=on)
+            self.session.workspace.set_meta(**statement)
 
     def _toggle(self):
         self.expanded = not self.expanded
@@ -867,22 +872,31 @@ class ReadyCard(QFrame):
     def set_short(self, short):
         if short != self.short:
             self.short = short
+            self.layout().setContentsMargins(16, *((9, 16, 8) if short else (13, 16, 12)))
+            self.layout().setSpacing(5 if short else 7)
+            self.rows.setSpacing(4 if short else 6)
+            self.gap.changeSize(0, 0 if short else 4)
+            self.layout().invalidate()
             self._signature = None
             self.refresh(self._derived)
 
-    def _passed_line(self, count, notes=0):
+    def _folded_line(self, passed, notes=0, more=0):
         """One line standing in for the checks that pass and any notes folded with them, with a link that shows or hides
-        them."""
+        them. In a short window it stands in for the things to do that are not listed too, and then says only those."""
         row = hbox(spacing=9)
-        mark = QLabel(GLYPHS['ok'][0])
-        mark.setAccessibleName(tr(GLYPH_WORDS['ok']))
+        glyph, name = GLYPHS['todo' if more else 'ok']
+        mark = QLabel(glyph)
+        mark.setAccessibleName(tr(GLYPH_WORDS['todo' if more else 'ok']))
         mark.setFont(theme.ui_font(13, QFont.Weight.Bold))
         mark.setFixedWidth(16)
-        mark.setStyleSheet(f'color: {PALETTE["green"]};')
+        mark.setStyleSheet(f'color: {PALETTE[name]};')
         row.addWidget(mark)
-        words = tr('{count} check passed' if count == 1 else '{count} checks passed').format(count=count)
-        if notes:
-            words += ', ' + tr('{count} note' if notes == 1 else '{count} notes').format(count=notes)
+        if more:
+            words = tr('{count} more to do').format(count=more)
+        else:
+            words = tr('{count} check passed' if passed == 1 else '{count} checks passed').format(count=passed)
+            if notes:
+                words += ', ' + tr('{count} note' if notes == 1 else '{count} notes').format(count=notes)
         row.addWidget(label(words, 'muted'))
         toggle = button('Hide' if self.expanded else 'Show', 'link')
         toggle.clicked.connect(self._toggle)
@@ -895,7 +909,8 @@ class ReadyCard(QFrame):
         self.setEnabled(take is not None)
         self._derived = derived
         self._loading = True
-        self.consent.setChecked(take is not None and take.meta.get('consent_confirmed') is True)
+        for key, box in {'consent_confirmed': self.consent, **self.statements}.items():
+            box.setChecked(take is not None and take.meta.get(key) is True)
         self._loading = False
         readiness = self.session.workspace.readiness(derived)
         signature = (take.id if take else None, take.kept if take else None, self.expanded, self.short,
@@ -905,22 +920,21 @@ class ReadyCard(QFrame):
         self._signature = signature
         clear_layout(self.rows)
         passed = [step for step in readiness.steps if step.done]
-        shown, said = (readiness.steps if self.expanded else [s for s in readiness.steps if not s.done]), set()
-        for step in shown:
+        folded, shown = self.short and not self.expanded, {}
+        for step in readiness.steps if self.expanded else [step for step in readiness.steps if not step.done]:
+            if not (folded and step.key == 'permission'):       # its box is right below, and the room is needed
+                shown.setdefault(step_text(step, take.purpose), step)       # two waiting on one measurement say it once
+        more = max(len(shown) - SHORT_LINES, 0) if folded else 0
+        for text, step in list(shown.items())[:len(shown) - more]:
             state = 'ok' if step.done else 'bad' if step.key in ('length', 'audible', 'release') \
                 and step.detail != 'measuring...' else 'todo'
-            text = step_text(step, take.purpose)
-            if text in said:                                    # two checks waiting on the same measurement say it once
-                continue
-            said.add(text)
             action = None
             if step.key == 'checked' and not step.done:
                 action = button('It matches', 'link')
                 action.clicked.connect(self.confirmRequested)
             self.rows.addLayout(self._line(state, text, action))
-        folded = self.short and not self.expanded
-        if passed or (folded and readiness.advice):
-            self.rows.addLayout(self._passed_line(len(passed), len(readiness.advice) if folded else 0))
+        if passed or more or (folded and readiness.advice):
+            self.rows.addLayout(self._folded_line(len(passed), len(readiness.advice) if folded else 0, more))
         for advice in () if folded else readiness.advice:
             self.rows.addLayout(self._line('advice', advice.text))
         blockers = sum(1 for step in readiness.steps if not step.done)
