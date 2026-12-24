@@ -284,6 +284,36 @@ def test_the_optional_statements_go_when_the_permission_does(session, change):
     assert take.meta['adult_use_confirmed'] is False and take.meta['speaker_adult_confirmed'] is False
 
 
+@pytest.mark.parametrize('change', [{'allowed_use': 'something else entirely'}, {'origin': 'somewhere else'}])
+def test_the_optional_statements_go_with_new_words_before_the_permission_is_ticked(session, change):
+    """They are above the permission box, so they are often ticked first. Given for one voice, they were kept for another."""
+    take = record(session, 10.0)
+    fill(session, consent=False)
+    session.workspace.set_meta(adult_use_confirmed=True, speaker_adult_confirmed=True)
+    session.workspace.set_meta(**change)
+    assert take.meta['adult_use_confirmed'] is False and take.meta['speaker_adult_confirmed'] is False
+    assert '18+' in session.status_text
+    session.workspace.set_meta(consent_confirmed=True)
+    data = json.loads(session.keep()['sidecar'].read_text(encoding='utf-8'))
+    assert not set(store.ADULT_STATEMENTS) & set(data)
+
+
+def test_only_spaces_around_the_words_leave_the_optional_statements(session):
+    take = record(session, 10.0)
+    fill(session, consent=False)
+    session.workspace.set_meta(adult_use_confirmed=True, speaker_adult_confirmed=True)
+    session.workspace.set_meta(origin='recorded in my room  ')
+    assert take.meta['adult_use_confirmed'] is True and take.meta['speaker_adult_confirmed'] is True
+
+
+def test_a_statement_ticked_together_with_new_words_is_for_those_words(session):
+    take = record(session, 10.0)
+    fill(session, consent=False)
+    session.workspace.set_meta(speaker_adult_confirmed=True)
+    session.workspace.set_meta(adult_use_confirmed=True, origin='somewhere else')
+    assert take.meta['adult_use_confirmed'] is True and take.meta['speaker_adult_confirmed'] is False
+
+
 def test_a_new_take_starts_with_the_optional_statements_off(session):
     record(session, 10.0)
     fill(session)

@@ -15,7 +15,7 @@ from .. import settings
 from ..core import analysis, reading
 from ..core.edits import words_key
 from ..i18n import tr
-from ..store import ADULT_STATEMENTS, Importing, Library, Take, clean_markers, now_iso, out_of_reach
+from ..store import ADULT_STATEMENTS, STATEMENTS, Importing, Library, Take, clean_markers, now_iso, out_of_reach, untick
 
 Step = namedtuple('Step', 'key label done detail')           # a rule that must be met before Keep
 Advice = namedtuple('Advice', 'key text')                     # something worth knowing that does not block Keep
@@ -23,8 +23,7 @@ Readiness = namedtuple('Readiness', 'steps ready advice')
 
 META_FIELDS = ('transcript', 'origin', 'allowed_use', 'source_url', 'consent_confirmed', 'notes', 'label', 'purpose',
                *ADULT_STATEMENTS)
-TICKED_FIELDS = ('consent_confirmed', *ADULT_STATEMENTS)       # yes or no, never text
-STATED_FIELDS = ('origin', 'allowed_use')                     # what the permission tick is a statement about
+STATED_FIELDS = ('origin', 'allowed_use')                     # what the ticks are statements about
 KEPT_THROUGH_A_SPLIT = ('interrupted', 'dropouts')            # facts about the recording, which each part shares
 
 
@@ -366,7 +365,7 @@ class Workspace:
         for key, value in fields.items():
             if key not in META_FIELDS:
                 raise KeyError(key)
-            value = bool(value) if key in TICKED_FIELDS else ('' if value is None else str(value))
+            value = bool(value) if key in STATEMENTS else ('' if value is None else str(value))
             if take.meta.get(key) != value:
                 reworded = reworded or (key in STATED_FIELDS and take.meta.get(key, '').strip() != value.strip())
                 take.meta[key] = value
@@ -376,12 +375,15 @@ class Workspace:
                     take.meta.pop('consent_batch', None)        # this take's own statement, from here on
                     if not value:                               # the optional statements rest on the permission
                         take.meta.update(dict.fromkeys(ADULT_STATEMENTS, False))
-        if reworded and take.meta.get('consent_confirmed') and 'consent_confirmed' not in fields:
-            # The permission is given for what is written there, so new words need it given again, and so do the
-            # optional statements that rest on it.
-            take.meta.update(consent_confirmed=False, consent_confirmed_at='', **dict.fromkeys(ADULT_STATEMENTS, False))
-            take.meta.pop('consent_batch', None)
-            self.bus.status('The permission applies to what is written there, so tick the box again for the new wording.')
+        # Each tick is given for what is written there, so new words need it given again. That goes for the optional
+        # statements too when they were ticked before the permission. One given together with the words is for them.
+        stale = [key for key in STATEMENTS if reworded and take.meta.get(key) is True and key not in fields]
+        if stale:
+            untick(take.meta, stale)
+            if 'consent_confirmed' in stale:
+                self.bus.status('The permission applies to what is written there, so tick the box again for the new wording.')
+            else:
+                self.bus.status('The 18+ statements apply to what is written there, so tick them again for the new wording.')
         if changed:
             self.bus.notify('meta', take)
 

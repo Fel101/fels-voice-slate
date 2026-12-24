@@ -73,6 +73,7 @@ PERMISSION_USE_CHARS = 400
 # being used for adult (18+) content, and the speaker's confirmation that they are 18 or older. The sidecar has each one
 # only when it is ticked, and an app with 18+ content uses a voice made from the clip only when it has both.
 ADULT_STATEMENTS = ('adult_use_confirmed', 'speaker_adult_confirmed')
+STATEMENTS = ('consent_confirmed', *ADULT_STATEMENTS)       # everything a person ticks about the voice
 # What Keep works out afresh each time. Anything else among a take's flags is a fact about how it was recorded.
 WORKED_OUT_FLAGS = {'recovered', 'imported', 'clipped', 'edited', 'filtered', 'cleaned', 'level_changed', 'limited'}
 RESERVED_NAMES = {'CON', 'PRN', 'AUX', 'NUL', *(f'COM{n}' for n in range(10)), *(f'LPT{n}' for n in range(10))}
@@ -244,6 +245,15 @@ def _markers_of(data, seconds=None):
 
 def _markers_json(markers):
     return [{'seconds': moment} for moment in markers]
+
+
+def untick(meta, statements=STATEMENTS):
+    """Take these statements off a take's details. The optional ones rest on the permission, so they go when it does."""
+    if 'consent_confirmed' in statements:
+        meta['consent_confirmed_at'] = ''
+        meta.pop('consent_batch', None)
+        statements = STATEMENTS
+    meta.update(dict.fromkeys(statements, False))
 
 
 def _work_of(take):
