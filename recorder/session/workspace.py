@@ -326,9 +326,11 @@ class Workspace:
             take.save_error = str(e)
         if take.history.edits:                      # it is only right with the recipe it starts with, so that is saved now
             try:
-                self.lib.autosave(take)
+                saved = self.lib.autosave(take)
             except (OSError, ValueError):
-                self.bus.notify('meta', take)       # autosave tries again
+                saved = False
+            if not saved:                           # also when its original is still only in memory: the recipe follows it
+                self.bus.notify('meta', take)
         self.bus.notify('takes')
         self.open_take(take)
         if not self.closing and self.on_take_added is not None:

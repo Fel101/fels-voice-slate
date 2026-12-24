@@ -197,6 +197,49 @@ def test_one_that_is_not_kept_has_its_join_after_a_crash(session, old, reading, 
     assert back.history.edits == take.history.edits and back.meta['punched_from'] == take.meta['punched_from']
 
 
+def test_one_that_could_not_be_written_at_stop_has_its_join_once_it_is(session, old, reading, make_session, monkeypatch):
+    """A full disk at Stop keeps the take in memory. Closing writes its original, and the recipe has to come with it."""
+    def full(*args, **kwargs):
+        raise OSError('the disk is full')
+
+    reading.begin().take_over()
+    with monkeypatch.context() as disk:
+        disk.setattr(session.lib, 'save_master', full)
+        take = reading.finish(tone(4.0))
+        assert take.unsaved and take.history.edits[-1]['punch'] is True
+    assert session.close() == []
+    back = next(t for t in make_session(session.lib.root).workspace.takes if t.master_path == take.master_path)
+    assert back.history.edits == take.history.edits and back.meta['punched_from'] == take.meta['punched_from']
+
+
+def test_a_part_of_it_has_its_join_after_a_crash(session, old, reading, make_session):
+    take = reading.begin().take_over().finish(tone(6.0, amp=0.1))
+    session.batch.split(take, [(0, 5 * RATE), (5 * RATE, len(take.samples))])
+    finish_batch(session)
+    part = next(t for t in session.workspace.takes if (t.meta.get('split_from') or {}).get('start_seconds') == 5.0)
+    back = next(t for t in make_session(session.lib.root).workspace.takes if t.master_path == part.master_path)
+    assert part.history.edits[-1]['punch'] is True and back.history.edits == part.history.edits
+
+
+def test_undo_does_not_bring_back_what_the_join_hides(session, old, reading):
+    take = reading.begin().take_over().finish(tone(4.0))
+    edits = list(take.history.edits)
+    assert not take.history.can_undo
+    session.editor.set_selection(3.0, 3.5)
+    session.editor.cut_selection()
+    session.editor.undo()
+    assert take.history.edits == edits
+
+
+def test_an_imported_stereo_take_goes_on_with_a_mono_microphone(session, clock, player, open_fake):
+    left = speech(12.0)
+    old = session.workspace.add_take(np.column_stack([left, left * 0.5]), RATE, 'import', {'file': 'reading.wav'})
+    session.punch.now = session.punch.clock
+    take = Reading(session, clock, player, open_fake).begin().take_over().finish(tone(4.0))
+    assert take.channels == 2 and (take.source, old.source) == ('mic', 'import')
+    assert np.array_equal(take.samples[-4 * RATE:, 0], take.samples[-4 * RATE:, 1])
+
+
 def test_again_and_again(session, old, reading):
     """A slip after the first one is put right: each time the take before it is what is recorded on from."""
     first = reading.begin(6.0).take_over().finish(tone(4.0, freq=330.0))
@@ -503,6 +546,30 @@ def test_a_narrator_who_reads_on_when_the_sound_stops_is_joined_there(session, o
     assert take is not old and first is not None and first <= pause + 0.02 and (level > 0.45).all()
     if pause:
         assert np.abs(after[int(0.02 * RATE):int((pause - 0.02) * RATE)]).max() < 0.01
+
+
+@pytest.mark.parametrize('own', [44100, 96000])
+def test_speakers_that_run_at_another_rate_say_when_it_is_heard_too(monkeypatch, own):
+    from sounddevice import CallbackStop
+    now = [50.0]
+    monkeypatch.setattr(audio_io.time, 'perf_counter', lambda: now[0])
+
+    def factory(rate, callback, device):
+        if rate != own:
+            raise OSError('this device does not take that rate')
+        return SimpleNamespace(start=lambda: None, stop=lambda: None, close=lambda: None, latency=0.1)
+
+    player = audio_io.Player(stream_factory=factory, own_rate=lambda device: own)
+    player.load(np.ones(RATE, np.float32), RATE)
+    player.play()
+    while True:
+        try:
+            player._callback(np.zeros((441, 1), np.float32), 441,
+                             SimpleNamespace(currentTime=now[0], outputBufferDacTime=now[0] + 0.05), None)
+        except CallbackStop:
+            break
+        now[0] += 441 / own
+    assert player.ended_at == pytest.approx(50.0 + 1.0 + 0.05, abs=0.002)       # one second of sound, 50 ms on its way
 
 
 def test_the_purposes_leave_room_to_record_on():
