@@ -256,6 +256,10 @@ def untick(meta, statements=STATEMENTS):
     meta.update(dict.fromkeys(statements, False))
 
 
+def _statements_of(take):
+    return frozenset(key for key in STATEMENTS if take.meta.get(key) is True)
+
+
 def _work_of(take):
     """What Keep writes of a take, apart from its label and markers, which reach the sidecar by their own way: they say
     nothing about the sound, so changing them on a kept clip leaves it as it was kept. Every card in the list
@@ -348,6 +352,8 @@ class Take:
     kept_work: dict = field(default=None, repr=False)          # what the sidecar holds, to tell when a kept take has changed
     kept_sha256: str = field(default=None, repr=False)         # the kept WAV's SHA-256, which names the Keep it came from
     kept_seconds: float = field(default=None, repr=False)      # how long the kept clip is, as its sidecar says
+    kept_statements: frozenset = field(default=frozenset(), repr=False)     # the statements its sidecar holds
+    taken_back: set = field(default_factory=set, repr=False)   # those the person has unticked that it still holds
     spool: Path = field(default=None, repr=False)              # the recording on disk, until its original is written
     frames: int = 0                   # how long the original is, known without reading it
     channels: int = 1
@@ -439,8 +445,12 @@ class Take:
 
     @property
     def changed(self):
-        """True when a kept take holds edits or text that its kept clip and sidecar do not have yet."""
-        return self.kept and self.kept_work is not None and self.kept_work != _work_of(self)
+        """True when a kept take holds edits or text that its kept clip and sidecar do not have yet, or its permission was
+        taken back and has been given again."""
+        if not self.kept or self.kept_work is None:
+            return False
+        given = self.meta.get('consent_confirmed') is True and 'consent_confirmed' not in self.kept_statements
+        return given or self.kept_work != _work_of(self)
 
     @property
     def join_fade_ms(self):
@@ -1388,7 +1398,7 @@ class Library:
         take.moves = _moves_of(data)
         take.kept_sha256 = data['export'].get('sha256')
         take.kept_seconds = kept_length(data['export'], export_path)
-        take.kept_work = _work_of(take)
+        take.kept_work, take.kept_statements = _work_of(take), _statements_of(take)
         take.confirmed_words = words_key(history)
         return take
 
@@ -1552,7 +1562,8 @@ class Library:
         take.export_path, take.sidecar_path = export_path, sidecar_path
         take.kept_sha256 = sidecar['export']['sha256']
         take.kept_seconds = sidecar['export']['duration_seconds']
-        take.kept_work = _work_of(take)
+        take.kept_work, take.kept_statements = _work_of(take), _statements_of(take)
+        take.taken_back.clear()
         take.confirmed_words = words_key(take.history)
         take.meta['saved_label'] = clean_label(take.meta.get('label'))
         take.meta['saved_markers'] = _markers_of(sidecar)
@@ -1651,12 +1662,12 @@ class Library:
         """Save what has changed on a take since Keep last wrote it. Returns True if a file was written.
 
         A take that is not kept gets an autosave file beside its original, holding its cuts, Process settings, text, label
-        and markers. So does a kept take that has been changed since, until Keep writes the changes; its label and markers
-        go straight into its sidecar, and a kept take that has been put back as it was loses the file. A take whose original is not on disk
+        and markers. So does a kept take that has been changed since, until Keep writes the changes; its label and markers,
+        and a statement taken back, go straight into its sidecar, and a kept take that has been put back as it was loses the file. A take whose original is not on disk
         (yet, or any more) has nowhere to be saved, and nothing is written. Raises OSError or ValueError when the write
         fails.
         """
-        wrote = self._save_label_and_markers(take) if take.kept else False
+        wrote = self.save_details(take) if take.kept else False
         master = self._master_file(take)
         if master is None or not master.is_file():
             return wrote
@@ -1766,14 +1777,16 @@ class Library:
                 take.flags = ['recovered'] + [f for f in flags if isinstance(f, str) and f != 'recovered']
         take.restored = True
 
-    def _save_label_and_markers(self, take):
-        """Write a kept take's label and markers into its sidecar, leaving everything else in the file as it is: the WAV
-        and the SHA-256 that names it do not change."""
+    def save_details(self, take):
+        """Write what does not wait for Keep into a kept take's sidecar: its label and markers, and any statement the person
+        has taken back (`take.taken_back`), so that nothing goes on using the voice by it. A statement only ever leaves the
+        file here; one that is given is written by Keep. Everything else in the file stays as it is: the WAV and the SHA-256
+        that names it do not change. Returns True if the file was written. Raises OSError or ValueError."""
         label = clean_label(take.meta.get('label'))
         markers = clean_markers(take.meta.get('markers'), take.seconds)
         path = take.sidecar_path
-        if (label, markers) == (clean_label(take.meta.get('saved_label')), take.meta.get('saved_markers') or []) \
-                or path is None or not Path(path).is_file():
+        same = (label, markers) == (clean_label(take.meta.get('saved_label')), take.meta.get('saved_markers') or [])
+        if (same and not take.taken_back) or path is None or not Path(path).is_file():
             return False
         path = Path(path)
         data = json.loads(path.read_text(encoding='utf-8'))
@@ -1784,8 +1797,20 @@ class Library:
                 data[key] = value
             else:
                 data.pop(key, None)
+        gone = frozenset(STATEMENTS if 'consent_confirmed' in take.taken_back else take.taken_back)
+        for key in gone:
+            data.pop(key, None)
+        if 'consent_confirmed' in gone:
+            data['consent_confirmed'] = False
+            data.pop('consent_confirmed_at', None)
+            data.pop('consent_batch', None)
         self._write_json(path, data)
         take.meta['saved_label'], take.meta['saved_markers'] = label, markers
+        if gone:
+            take.taken_back.clear()
+            take.kept_statements -= gone
+            if take.kept_work is not None:
+                take.kept_work = {**take.kept_work, **{key: False for key in ADULT_STATEMENTS if key in gone}}
         return True
 
     def revert(self, take):
@@ -1793,10 +1818,13 @@ class Library:
 
         Raises SidecarProblem, OSError or ValueError, with the take as it was, when the sidecar cannot be used.
         """
+        if take.taken_back:                         # not saved yet, and going back must not bring it back
+            self.save_details(take)
         sidecar = Path(take.sidecar_path)
         kept = self._take_from_sidecar(sidecar.parent, sidecar, json.loads(sidecar.read_text(encoding='utf-8')))
         take.history, take.meta = kept.history, kept.meta
         take.kept_work, take.kept_sha256, take.kept_seconds = kept.kept_work, kept.kept_sha256, kept.kept_seconds
+        take.kept_statements = kept.kept_statements
         take.needs_transcript_review, take.confirmed_words = False, kept.confirmed_words
         take.draft_key = take.draft_request = None
         take.restored = False

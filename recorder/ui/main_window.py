@@ -1200,6 +1200,16 @@ class MainWindow(QMainWindow):
             return
         s.bus.status(tr('Saved a copy ({rate}) to {path}').format(rate=share.rate_text(rate), path=path))
 
+    def _taken_back_waits(self, title, takes=None):
+        """True, with a notice, when a statement the person took back is not in a clip's sidecar yet: what is sent or
+        exported now would still carry it."""
+        if self.session.workspace.settle_taken_back(takes):
+            return False
+        self.session.bus.notice('error', title, 'A permission or 18+ statement you took back could not be saved in its clip '
+                                                'yet, so nothing was sent or exported. Close any program that has the clip '
+                                                'open, then try again.')
+        return True
+
     def _handoff_label(self):
         return tr('Send to Voice Lab...' if handoff.inbox_exists(self.session.lib.root) else 'Save for Voice Lab...')
 
@@ -1213,6 +1223,8 @@ class MainWindow(QMainWindow):
         if not takes or not all(take is not None and take.kept for take in takes):
             return
         sending = handoff.inbox_exists(s.lib.root)
+        if self._taken_back_waits('Send to Voice Lab' if sending else 'Save for Voice Lab', takes):
+            return
         clips = [handoff.Clip.from_take(take, speaker_display_name=s.workspace.name_of(take.speaker)) for take in takes]
 
         def checked(results, stopped, failed):
@@ -1298,7 +1310,7 @@ class MainWindow(QMainWindow):
         s = self.session
         workspace = s.workspace
         slug = workspace.speaker
-        if slug is None or s.capturing.recording:
+        if slug is None or s.capturing.recording or self._taken_back_waits('Export manifest'):
             return
         choice = self.dialogs.manifest_options(workspace.name_of(slug), self._export_totals(slug))
         if choice is None:
@@ -1344,7 +1356,7 @@ class MainWindow(QMainWindow):
         s = self.session
         workspace = s.workspace
         slug = workspace.speaker
-        if slug is None or s.capturing.recording or s.batch.running:
+        if slug is None or s.capturing.recording or s.batch.running or self._taken_back_waits('Export dataset'):
             return
         choice = self.dialogs.dataset_options(workspace.name_of(slug), self._export_totals(slug))
         if choice is None:

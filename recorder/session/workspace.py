@@ -361,7 +361,7 @@ class Workspace:
         take = self.current
         if take is None:
             return
-        changed, reworded = False, False
+        changed, reworded, unticked = False, False, set()
         for key, value in fields.items():
             if key not in META_FIELDS:
                 raise KeyError(key)
@@ -370,6 +370,8 @@ class Workspace:
                 reworded = reworded or (key in STATED_FIELDS and take.meta.get(key, '').strip() != value.strip())
                 take.meta[key] = value
                 changed = True
+                if key in STATEMENTS and not value:
+                    unticked.add(key)
                 if key == 'consent_confirmed':
                     take.meta['consent_confirmed_at'] = now_iso() if value else ''
                     take.meta.pop('consent_batch', None)        # this take's own statement, from here on
@@ -384,8 +386,40 @@ class Workspace:
                 self.bus.status('The permission applies to what is written there, so tick the box again for the new wording.')
             else:
                 self.bus.status('The 18+ statements apply to what is written there, so tick them again for the new wording.')
+        if take.kept and unticked & take.kept_statements:
+            self._take_back(take, unticked & take.kept_statements)
         if changed:
             self.bus.notify('meta', take)
+
+    def _take_back(self, take, statements):
+        """The person has unticked statements of a kept clip. That does not wait for Keep, which needs the permission: the
+        sidecar stops saying so now, and Voice Lab, the manifest and a dataset go by the sidecar."""
+        take.taken_back |= statements
+        try:
+            self.lib.save_details(take)
+        except (OSError, ValueError) as e:          # another program has the file open, say. Autosave tries again
+            self.bus.status(tr('What you took back is not saved in the kept clip yet: {error}. It is tried again.').format(
+                error=e))
+            return
+        if 'consent_confirmed' in statements:
+            self.bus.status('Permission taken back. This clip is not sent or exported until you tick the box and update it. '
+                            'Copies already sent or saved stay as they are.')
+        else:
+            self.bus.status('Taken back in the kept clip too. Copies already sent or saved stay as they are.')
+
+    def settle_taken_back(self, takes=None):
+        """Before kept clips are sent or exported: True once the sidecars of these takes (every take held, when None) say
+        what has been taken back. False when one cannot be written, and would still go out with the old statement."""
+        if takes is None:
+            self._remember_takes()
+            takes = [take for held in self._session_takes.values() for take in held]
+        for take in takes:
+            if take.taken_back:
+                try:
+                    self.lib.save_details(take)
+                except (OSError, ValueError):
+                    pass
+        return not any(take.taken_back for take in takes)
 
     def use_what_was_heard(self):
         """Replace the transcript of the open take with what the recognizer heard, when the speaker said something else."""
