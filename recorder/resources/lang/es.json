@@ -1107,6 +1107,7 @@
 "What these takes say:": "Lo que dicen estas tomas:",
 "What this take is for": "Para qué es esta toma",
 "What this take is for. It sets how long the clip can be and how it is kept": "Para qué es esta toma. Decide cuánto puede durar el clip y cómo se conserva",
+"What you had ticked was for {before}, so tick it again for {speaker}.": "Lo que había marcado era para {before}, así que márquelo de nuevo para {speaker}.",
 "Wheel zooms  ·  Shift+wheel pans": "La rueda amplía  ·  Mayús+rueda desplaza",
 "Where playing starts, in seconds": "Dónde empieza la reproducción, en segundos",
 "Where speakers, originals and kept clips are stored": "Dónde se guardan los hablantes, los originales y los clips conservados",

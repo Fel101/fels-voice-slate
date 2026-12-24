@@ -1908,7 +1908,8 @@ class Library:
         The take's files are copied to the new speaker's folder and checked before any old file is removed, so a whole
         copy of the take exists at every moment, whatever fails. A kept clip keeps its permission, origin and allowed
         use; its sidecar is written for the new speaker and gains a `moves` entry saying where it came from. A take that
-        is not kept takes the new speaker's remembered origin and allowed use, unless it was given its own.
+        is not kept takes the new speaker's remembered origin and allowed use, unless it was given its own, and leaves
+        its ticks behind: they were given for the other person's voice.
 
         Raises ValueError, in words the person can read, when the take cannot be moved, and OSError when a file cannot
         be written. In both cases the take is where it was.
@@ -1940,6 +1941,7 @@ class Library:
             take.device = {k: v for k, v in take.device.items() if k not in ('legacy_pending', 'file')}
             take.speaker = slug
             self._adopt_defaults(take, old, slug)
+            untick(take.meta)
             self.autosave(take)
         except BaseException:
             take.master_path, take.device, take.speaker = before[:3]

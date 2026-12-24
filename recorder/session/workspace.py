@@ -593,7 +593,8 @@ class Workspace:
         """File a take (the open one unless another is given) under another speaker. Returns the old files that could
         not be removed, or None if nothing was moved. Raises ValueError or OSError, with the take where it was.
 
-        The take keeps its edits, text and undo history. It leaves this speaker's list and joins the other's, and if it
+        The take keeps its edits, text and undo history, but one that is not kept leaves its ticks behind (Library.move_take).
+        It leaves this speaker's list and joins the other's, and if it
         was the open take, the next one in the list opens.
         """
         take = take or self.current
@@ -603,6 +604,7 @@ class Workspace:
             self.bus.status('Stop the recording before moving a take.')
             return None
         index = self.takes.index(take) if take in self.takes else 0
+        before, ticked = take.speaker, not take.kept and any(take.meta.get(key) is True for key in STATEMENTS)
         left = self.lib.move_take(take, slug)
         if take in self.takes:
             self.takes.remove(take)
@@ -619,9 +621,13 @@ class Workspace:
             self.bus.notify('current')
         if take.changed:
             self.bus.notify('meta', take)           # its autosave file stayed behind: it is written again in the new place
-        self.bus.status(tr('Moved to {speaker}.').format(speaker=name) if not left else
-                        tr('Moved to {speaker}, but these old files could not be removed: {files}.').format(
-                            speaker=name, files=', '.join(p.name for p in left)))
+        text = tr('Moved to {speaker}.').format(speaker=name) if not left else \
+            tr('Moved to {speaker}, but these old files could not be removed: {files}.').format(
+                speaker=name, files=', '.join(p.name for p in left))
+        if ticked:
+            text += ' ' + tr('What you had ticked was for {before}, so tick it again for {speaker}.').format(
+                before=self.name_of(before) or before, speaker=name)
+        self.bus.status(text)
         return left
 
     def discard(self, permanent=False):
