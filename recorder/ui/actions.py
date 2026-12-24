@@ -78,6 +78,8 @@ SPEC = {
                                                        'are not touched', False),
     'speaker_details': ('Speaker details...', None, [], "This speaker's signed release: the file, when it was signed and "
                                                         'when it runs out', False),
+    'withdraw_speaker': ("Withdraw this speaker's permission...", None, [],
+                         'Stop every kept clip of this speaker from being sent, exported or copied', False),
     'delete_speaker': ('Delete speaker...', None, [], 'Move this speaker, their clips and their release to the Recycle Bin',
                        False),
     'move_take': ('Move take to speaker...', None, [], 'File this take under a different speaker', False),

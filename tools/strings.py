@@ -40,7 +40,8 @@ CALLS = {'end', 'label', 'caption', 'button', 'chip', 'set_chip', 'setToolTip', 
 NAMES = {'STATEMENT', 'EMPTY_TEXT', 'OUT_OF_REACH_TEXT', 'INTRO', 'SPEC', 'TABS', 'THEME_NAMES', 'MOUSE_ROWS', 'SHORTCUT_GROUPS',
          'STATES', 'SOURCES', 'STATUS_WORDS', 'GLYPH_WORDS', 'ORDERS', 'SHOWN', 'CHOICE_TIPS', 'SENTENCE',
          'WHERE_THE_LEVEL_IS', 'REFUSALS', 'LAYOUTS', 'SPLITS', 'STOP_TIP', 'STOP_COPY_TIP', 'MONTHS',
-         'NEEDS_FFMPEG', 'NEEDS_PYSIDE', 'NOT_FOUND', 'QT_FILE_LABELS', 'STATEMENT_WORDS', 'STATEMENT_TIP'}
+         'NEEDS_FFMPEG', 'NEEDS_PYSIDE', 'NOT_FOUND', 'QT_FILE_LABELS', 'STATEMENT_WORDS', 'STATEMENT_TIP',
+         'NO_PERMISSION_TEXT'}
 SKIP = {'F9', 'muted', 'dim', 'ghost', 'primary', 'link', 'danger', 'amber', 'violet', 'green', 'red', 'gray', 'text',
         'Record      F9', 'Reading check: {count} place differ'}
 DISPLAY_CALLS = {'status', 'notice', 'confirm', 'setText', 'setAccessibleName', 'setAccessibleDescription', 'setToolTip',
@@ -50,7 +51,7 @@ EXTRA = ('Length {detail}  ({allowed})', 'Length {detail}: this purpose needs {a
          'Transcript must be {low} to {high} characters ({detail})', 'Reading check: {count} place differs',
          'Reading check: {count} places differ', 'Reference', 'Sentence', 'Audition',
          'One good clip of a voice, for a text-to-speech tool', 'One sentence per take, for a dataset or voice banking',
-         'A full performance, kept at the best quality', 'In review', 'Kept', 'Changed', 'Not kept', 'Not saved',
+         'A full performance, kept at the best quality', 'In review', 'Kept', 'Changed', 'Not kept', 'Not saved', 'No permission',
          'Playhead steps', 'Left / Right: 10 ms; Shift: 100 ms; Ctrl: 1 s; Home, End', 'Drafting...', 'Draft: check it',
          'Check after cuts', 'From script', 'From script: check it', 'Read as written',
          'Cut recorded. The master file is unchanged.', 'stopping...', 'Ready.', 'Voice and Clip Recorder',

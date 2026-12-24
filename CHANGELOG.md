@@ -5,6 +5,13 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Withdraw permission,** for a clip, for several, or for everything a speaker has kept: right-click a take, a selection or the
+  speaker list, or use the gear menu. Those clips are no longer sent to Voice Lab, exported, copied or dragged out. The list shows
+  them as **No permission**, and can show only them. For a speaker it also covers kept clips the list could not load. The day is
+  noted in each clip's details. Voices, datasets and copies already made are not reached.
+
 ### Fixed
 
 - **Taking a permission back on a kept clip lasts.** Unticking the permission box, or one of the two 18+ boxes, changed only the

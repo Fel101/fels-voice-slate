@@ -74,8 +74,10 @@ A take's **label** and **markers** are not part of the recipe. They say nothing 
 what tells a kept take that it has changed (`store._work_of`), have no undo steps, and on a kept clip go straight into its
 sidecar (`Library.save_details`), leaving the WAV and its SHA-256 alone. So does a **statement taken back** (the permission or
 an 18+ one, unticked on a kept clip): `Workspace.set_meta` writes it at once, because everything that sends or exports a clip
-goes by the sidecar, and `Take.taken_back` holds it for the autosave to try again when the file was in use. Statements only
-ever leave a sidecar this way: Keep alone puts one in. Markers are seconds on the original's
+goes by the sidecar, and `Take.taken_back` holds it for the autosave to try again when the file was in use. Withdraw permission
+does the same for many takes (`Batch.withdraw`), and for a speaker's clips that are not in the list (`Library.withdraw_file`).
+`Take.withdrawn` is what the window asks before it copies, drags or sends a clip. Statements only ever leave a sidecar this
+way: Keep alone puts one in. Markers are seconds on the original's
 timeline, like the recipe's times. While recording, `Capturing.markers` collects them from `Capture.elapsed`, which counts
 the pre-roll, and `Workspace.add_take` gives them to the take.
 

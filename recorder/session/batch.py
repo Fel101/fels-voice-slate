@@ -105,6 +105,31 @@ class Batch:
 
         self._start('Discarding takes', takes, step, finish)
 
+    def withdraw(self, takes, sidecars=()):
+        """Take the permission off each take, and out of the sidecars of clips that are not in the list."""
+        def step(item):
+            try:
+                if isinstance(item, Path):
+                    self.workspace.lib.withdraw_file(item)
+                else:
+                    self.workspace.withdraw(item)
+            except (ValueError, OSError) as e:
+                self.left_out.append((item.stem if isinstance(item, Path) else self._name(item), str(e)))
+                return
+            self.ok += 1
+
+        def finish(stopped):
+            text = tr('Permission withdrawn from {done} of {count} takes.' if not stopped else
+                      'Stopped. Permission withdrawn from {done} of {count} takes.').format(done=self.ok, count=len(self.items))
+            self.bus.status(text + ' ' + tr('Copies already sent or saved stay as they are.'))
+            self.bus.notify('meta')
+
+        self._start('Withdrawing permission', [*takes, *sidecars], step, finish)
+
+    def withdraw_speaker(self):
+        """Take the permission off everything of the speaker in front."""
+        self.withdraw(*self.workspace.to_withdraw())
+
     def move(self, takes, slug):
         """File each take under the speaker `slug`."""
         def step(take):

@@ -256,6 +256,20 @@ def untick(meta, statements=STATEMENTS):
     meta.update(dict.fromkeys(statements, False))
 
 
+def take_out(data, statements):
+    """Take statements out of a kept clip's sidecar, `data`: the permission and, with it, the 18+ statements that rest on it,
+    or only some of those. The day the permission was withdrawn is noted, until Keep writes the clip again."""
+    if 'consent_confirmed' in statements:
+        statements = STATEMENTS
+    for key in statements:
+        data.pop(key, None)
+    if 'consent_confirmed' in statements:
+        data['consent_confirmed'] = False
+        data.pop('consent_confirmed_at', None)
+        data.pop('consent_batch', None)
+        data['consent_withdrawn_at'] = now_iso()
+
+
 def _statements_of(take):
     return frozenset(key for key in STATEMENTS if take.meta.get(key) is True)
 
@@ -442,6 +456,12 @@ class Take:
     @property
     def kept(self):
         return self.export_path is not None
+
+    @property
+    def withdrawn(self):
+        """True when the kept clip has no permission: it was withdrawn, and neither a tick nor anything else but a new Keep
+        gives it back. Nothing is made with such a clip. One whose sidecar could not be written yet counts already."""
+        return self.kept and ('consent_confirmed' not in self.kept_statements or 'consent_confirmed' in self.taken_back)
 
     @property
     def changed(self):
@@ -1381,7 +1401,7 @@ class Library:
                     history=history,
                     meta={**text, 'transcript_status': status if status in TRANSCRIPT_STATUSES else 'typed',
                           'purpose': ac.purpose_of(data.get('purpose')).key,
-                          'consent_confirmed': bool(data.get('consent_confirmed')),
+                          'consent_confirmed': data.get('consent_confirmed') is True,
                           'consent_confirmed_at': confirmed_at if isinstance(confirmed_at, str) else '',
                           **{key: data.get(key) is True for key in ADULT_STATEMENTS},
                           'saved_transcript': text['transcript'], 'label': label, 'saved_label': label,
@@ -1798,12 +1818,8 @@ class Library:
             else:
                 data.pop(key, None)
         gone = frozenset(STATEMENTS if 'consent_confirmed' in take.taken_back else take.taken_back)
-        for key in gone:
-            data.pop(key, None)
-        if 'consent_confirmed' in gone:
-            data['consent_confirmed'] = False
-            data.pop('consent_confirmed_at', None)
-            data.pop('consent_batch', None)
+        if gone:
+            take_out(data, gone)
         self._write_json(path, data)
         take.meta['saved_label'], take.meta['saved_markers'] = label, markers
         if gone:
@@ -1812,6 +1828,30 @@ class Library:
             if take.kept_work is not None:
                 take.kept_work = {**take.kept_work, **{key: False for key in ADULT_STATEMENTS if key in gone}}
         return True
+
+    def permitted(self, slug):
+        """The sidecars of a speaker's kept clips that hold the permission to use the voice, read from the folder: a clip the
+        list could not load, because its original has gone say, is one of them, and a manifest would have it."""
+        found, folder = [], self.folder(slug)
+        for sidecar in sorted(folder.glob('*.json')) if folder.is_dir() else []:
+            try:
+                data = json.loads(sidecar.read_text(encoding='utf-8'))
+            except ValueError:
+                continue                            # not JSON: nothing can go by it
+            except OSError:
+                found.append(sidecar)               # it cannot be read now, so it may
+                continue
+            if isinstance(data, dict) and data.get('schema') in KNOWN_SCHEMAS and data.get('consent_confirmed') is True:
+                found.append(sidecar)
+        return found
+
+    def withdraw_file(self, sidecar):
+        """Withdraw the permission in the sidecar of a clip that is not in the list. Raises OSError or ValueError."""
+        data = json.loads(Path(sidecar).read_text(encoding='utf-8'))
+        if not isinstance(data, dict):
+            raise ValueError(tr('the sidecar is not a clip description'))
+        take_out(data, STATEMENTS)
+        self._write_json(Path(sidecar), data)
 
     def revert(self, take):
         """Put a kept take back as its sidecar describes it, dropping the changes made since Keep (and their undo steps).

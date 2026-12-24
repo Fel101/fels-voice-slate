@@ -183,7 +183,7 @@ def test_right_clicking_the_speaker_list_offers_rename_and_new(window, session, 
     window.library.speakers.customContextMenuRequested.emit(QPoint(5, 5))
     [menu] = dialogs.menus
     assert [a.text() for a in menu.actions() if a.text()] == ['Rename speaker...', 'Speaker details...', 'New speaker...',
-                                                              'Delete speaker...']
+                                                              "Withdraw this speaker's permission...", 'Delete speaker...']
     dialogs.text_answer = 'Sam Rivera'
     menu.actions()[0].trigger()
     window.flush()

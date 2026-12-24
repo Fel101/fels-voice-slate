@@ -27,7 +27,7 @@ from .badge import RecordingBadge
 from .dialogs import Dialogs, file_filter
 from .editor_panel import EditorPanel
 from .inspector import Inspector
-from .library import LibraryPanel
+from .library import NO_PERMISSION_TEXT, LibraryPanel
 from .palette import PALETTE
 from .roomcheck import RoomCheckDialog
 from .topbar import TopBar
@@ -152,7 +152,8 @@ class MainWindow(QMainWindow):
 
     def _build_menu(self):
         a, menu = self.actions, self.topbar.menu
-        for group in (('settings', 'import_recording', 'new_speaker', 'rename_speaker', 'speaker_details', 'delete_speaker'),
+        for group in (('settings', 'import_recording', 'new_speaker', 'rename_speaker', 'speaker_details',
+                       'withdraw_speaker', 'delete_speaker'),
                       ('move_take', 'save_copy', 'lab_handoff', 'export_manifest', 'export_dataset', 'split_take'),
                       ('keep_selected', 'discard_selected', 'move_selected', 'discard_others'),
                       ('load_script', 'hands_free', 'clear_script'),
@@ -217,6 +218,7 @@ class MainWindow(QMainWindow):
         a.new_speaker.triggered.connect(self.new_speaker)
         a.rename_speaker.triggered.connect(self.rename_speaker)
         a.speaker_details.triggered.connect(self.speaker_details)
+        a.withdraw_speaker.triggered.connect(self.withdraw_speaker)
         a.delete_speaker.triggered.connect(self.delete_speaker)
         a.export_dataset.triggered.connect(self.export_dataset)
         a.move_take.triggered.connect(self.move_take)
@@ -546,11 +548,15 @@ class MainWindow(QMainWindow):
             'move_selected': idle and len(chosen) > 1 and len(s.workspace.speakers) > 1,
             'rename_speaker': idle and s.workspace.speaker is not None,
             'speaker_details': idle and s.workspace.speaker is not None,
+            # a clip the list could not load is not looked into until the command is chosen
+            'withdraw_speaker': idle and s.workspace.speaker is not None and (
+                bool(s.lib.skipped) or any(item.kept and not item.withdrawn for item in s.workspace.takes)),
             'delete_speaker': idle and s.workspace.speaker is not None,
             'export_dataset': idle and s.workspace.speaker is not None,
             'move_take': has_take and not take.unsaved and len(s.workspace.speakers) > 1,
-            'save_copy': has_take and take.kept,
-            'lab_handoff': idle and (all(item.kept for item in chosen) if len(chosen) > 1 else take is not None and take.kept),
+            'save_copy': has_take and take.kept and not take.withdrawn,
+            'lab_handoff': idle and take is not None and all(item.kept and not item.withdrawn for item in
+                                                             (chosen if len(chosen) > 1 else [take])),
             'export_manifest': idle and s.workspace.speaker is not None,
             'prev_line': idle and bool(s.script.lines) and s.script.index > 0,
             'next_line': idle and bool(s.script.lines) and s.script.index < len(s.script.lines) - 1,
@@ -1116,6 +1122,37 @@ class MainWindow(QMainWindow):
         except ValueError as e:
             self.dialogs.notice('warning', 'Delete speaker', str(e))
 
+    def withdraw(self, takes, sidecars=(), title=None):
+        """Withdraw the permission for these takes, and for the clips of these sidecars, once the person has read what that
+        does and what it cannot reach."""
+        s = self.session
+        if s.capturing.recording or s.batch.running or s.run.active or s.room.active or not (takes or sidecars):
+            return
+        count = sum(1 for take in takes if take.kept and not take.withdrawn) + len(sidecars)
+        if title is None:
+            title = tr('Withdraw the permission for {count} kept clip?' if count == 1 else
+                       'Withdraw the permission for {count} kept clips?').format(count=count)
+        if self.dialogs.confirm(title, tr('{count} kept clip will not be sent to Voice Lab, exported, copied or dragged out any '
+                                          'more, and its 18+ statements come off too.' if count == 1 else
+                                          '{count} kept clips will not be sent to Voice Lab, exported, copied or dragged out '
+                                          'any more, and their 18+ statements come off too.').format(count=count) + '\n\n' +
+                                tr('The recordings stay in your folder. Voices, datasets, copies and backups already made from '
+                                   'them are not reached: remove those where they are.') + '\n\n' +
+                                tr('To use a clip again, tick its permission box and update it.'),
+                                yes='Withdraw permission', danger=True):
+            s.batch.withdraw(takes, sidecars)
+
+    def withdraw_speaker(self):
+        """Withdraw the permission for everything of the speaker in front."""
+        workspace = self.session.workspace
+        if not workspace.speaker:
+            return
+        takes, sidecars = workspace.to_withdraw()
+        if not sidecars and all(take.withdrawn or not take.kept for take in takes):
+            self.dialogs.notice('info', 'Withdraw permission', 'No kept clip of this speaker has a permission to withdraw.')
+            return
+        self.withdraw(takes, sidecars, tr("Withdraw {name}'s permission?").format(name=workspace.name_of(workspace.speaker)))
+
     def _other_speakers(self, take):
         return [(slug, name) for slug, name in self.session.workspace.speakers if slug != take.speaker]
 
@@ -1167,6 +1204,9 @@ class MainWindow(QMainWindow):
         s = self.session
         take = s.current
         if take is None or not take.kept or s.capturing.recording:
+            return
+        if take.withdrawn:
+            s.bus.status(NO_PERMISSION_TEXT)
             return
         if not Path(take.export_path).is_file():
             self.dialogs.notice('error', 'Save a copy', tr('The kept clip {file} is not in its folder any more.').format(
@@ -1597,8 +1637,12 @@ class MainWindow(QMainWindow):
         copy = menu.addAction('Copy file path', lambda: QApplication.clipboard().setText(str(take.export_path or take.master_path)))
         copy.setEnabled((take.export_path or take.master_path) is not None)
         if take.kept:
-            menu.addAction('Save a copy...', lambda: (self._take_picked(take), self.save_copy()))
-            menu.addAction(self._handoff_label(), lambda: self.lab_handoff([take]))
+            out = [menu.addAction('Save a copy...', lambda: (self._take_picked(take), self.save_copy())),
+                   menu.addAction(self._handoff_label(), lambda: self.lab_handoff([take]))]
+            for action in out:
+                action.setEnabled(not take.withdrawn)
+            if not take.withdrawn:
+                menu.addAction('Withdraw permission...', lambda: self.withdraw([take]))
         others = [] if take.unsaved else self._other_speakers(take)
         if others:
             move = menu.addMenu('Move to speaker')
@@ -1621,8 +1665,13 @@ class MainWindow(QMainWindow):
         menu = QMenu(self)
         count = len(takes)
         menu.addAction(tr('Keep {count} takes...').format(count=count), lambda: self.keep_selected(takes))
-        if all(take.kept for take in takes):
+        if all(take.kept and not take.withdrawn for take in takes):
             menu.addAction(self._handoff_label(), lambda: self.lab_handoff(takes))
+        permitted = [take for take in takes if take.kept and not take.withdrawn]
+        if permitted:
+            menu.addAction(tr('Withdraw permission for {count} clip...' if len(permitted) == 1 else
+                              'Withdraw permission for {count} clips...').format(count=len(permitted)),
+                           lambda: self.withdraw(permitted))
         others = self._other_speakers(takes[0])
         if others:
             move = menu.addMenu(tr('Move {count} takes to speaker').format(count=count))
@@ -1642,6 +1691,7 @@ class MainWindow(QMainWindow):
         menu.addAction(self.actions.speaker_details)
         menu.addAction(self.actions.new_speaker)
         menu.addSeparator()
+        menu.addAction(self.actions.withdraw_speaker)
         menu.addAction(self.actions.delete_speaker)
         return menu
 

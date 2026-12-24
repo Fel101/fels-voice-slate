@@ -28,8 +28,9 @@ KEPT_THROUGH_A_SPLIT = ('interrupted', 'dropouts')            # facts about the 
 
 
 def kept_total(takes):
-    """(how many of `takes` are kept, how long their kept clips are in seconds), as their sidecars say: no audio is read."""
-    kept = [take for take in takes if take.kept]
+    """(how many of `takes` are kept, how long their kept clips are in seconds), as their sidecars say: no audio is read. A
+    clip whose permission was withdrawn is not one to count on."""
+    kept = [take for take in takes if take.kept and not take.withdrawn]
     return len(kept), sum(take.kept_seconds or 0.0 for take in kept)
 
 
@@ -402,10 +403,34 @@ class Workspace:
                 error=e))
             return
         if 'consent_confirmed' in statements:
-            self.bus.status('Permission taken back. This clip is not sent or exported until you tick the box and update it. '
-                            'Copies already sent or saved stay as they are.')
+            self.bus.status('Permission taken back. This clip is not sent, exported or copied until you tick the box and '
+                            'update it. Copies already sent or saved stay as they are.')
         else:
             self.bus.status('Taken back in the kept clip too. Copies already sent or saved stay as they are.')
+
+    def withdraw(self, take):
+        """Take the permission off a take, open or not, and the 18+ statements that rest on it. In a kept clip's sidecar that
+        is written at once. Raises OSError or ValueError when it cannot be: the take holds on to it, nothing is sent or
+        exported meanwhile, and autosave tries again."""
+        held = take.kept_statements if take.kept else frozenset()
+        untick(take.meta)
+        take.taken_back |= held
+        try:
+            if held:
+                self.lib.save_details(take)
+                if take.taken_back:
+                    raise OSError(tr('{file} is not in its folder any more').format(file=Path(take.sidecar_path).name))
+        finally:
+            self.bus.notify('meta', take)
+
+    def to_withdraw(self):
+        """(takes, sidecars) that hold a permission of the speaker in front: the takes in the list, kept or not, and the
+        sidecars of kept clips that are not in it."""
+        takes = [take for take in self.takes if (take.kept and not take.withdrawn) or
+                 any(take.meta.get(key) is True for key in STATEMENTS)]
+        listed = {Path(take.sidecar_path).resolve() for take in self.takes if take.sidecar_path is not None}
+        others = [path for path in self.lib.permitted(self.speaker) if path.resolve() not in listed] if self.speaker else []
+        return takes, others
 
     def settle_taken_back(self, takes=None):
         """Before kept clips are sent or exported: True once the sidecars of these takes (every take held, when None) say

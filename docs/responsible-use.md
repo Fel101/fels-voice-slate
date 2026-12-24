@@ -96,9 +96,9 @@ A recording of a voice is **personal data**, and a voiceprint can identify a per
   but not the origin or the rest of the record, so add the sidecar yourself. A manifest, and the
   `manifest.jsonl` of a dataset, carry each clip's origin and allowed use in their rows, but they are lists of clips, not
   releases. Do not train on a dataset for anything its allowed use does not cover.
-- **When a speaker takes their permission back,** untick the permission box on each of their kept clips. The clip is then no
-  longer sent to Voice Lab, and is left out of manifests and datasets. It does not reach copies you have already made or a
-  voice made from them, so remove those too.
+- **When a speaker takes their permission back,** choose their name, then **Withdraw this speaker's permission...** in the gear
+  menu. Their kept clips are then no longer sent to Voice Lab, exported, copied or dragged out. It does not reach copies you have
+  already made or a voice made from them, so remove those too. The recordings stay until you delete them.
 - **Delete on request, and when you no longer need them.** **Discard** in the program moves a take's files to the
   Recycle Bin, which is not a secure erase: empty it. To remove everything for a speaker, use **Delete speaker...**, which moves
   their whole folder there, with their release. Remember any copies you made: a dataset, a manifest, a saved copy, and any

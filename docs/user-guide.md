@@ -321,7 +321,8 @@ The two lists under the box choose the order of the takes and which of them to s
 - **Newest first** (as the program starts), **Oldest first**, or **Script order**: the takes of each script line together,
   in the order of the script and in the order they were read, then the takes of no line, newest first.
 - **All takes**, **Not kept**, **Kept**, **Changed** (kept clips with changes that **Update kept clip** has not written
-  yet), or, while a script is loaded, **Current line**: the takes of the line shown above the waveform.
+  yet), **Withdrawn** (kept clips whose [permission was taken back](#taking-a-permission-back)), or, while a script is loaded,
+  **Current line**: the takes of the line shown above the waveform.
 
 The filter box works inside what these show.
 
@@ -561,13 +562,20 @@ say), the program says so and offers to delete them permanently instead; it neve
 
 ### Taking a permission back
 
-If a speaker changes their mind, open the kept clip and untick **the permission box**, or one of the two optional 18+ boxes on
-the **Clip** tab. That does not wait for **Update kept clip**: the clip's sidecar says so at once, and it stays that way after a
-restart. The two 18+ boxes go with the permission.
+If a speaker changes their mind, withdraw their permission:
 
-- **Without the permission,** the clip is no longer sent to Voice Lab and is left out of manifests and datasets. The WAV itself is
-  not changed, so do not drag it out or save a copy of it either. To use the clip again, tick the box and press **Update kept
-  clip**.
+- **For everything they have kept:** choose their name, then **Withdraw this speaker's permission...** in the gear menu, or
+  right-click the speaker list. This also covers kept clips that could not be loaded into the list.
+- **For one clip or several:** right-click the take, or the takes you selected, and choose **Withdraw permission...**.
+- **For the clip that is open:** untick **the permission box**, or only one of the two optional 18+ boxes.
+
+None of these waits for **Update kept clip**: the clip's sidecar says so at once, with the day it was withdrawn, and it stays that
+way after a restart. The two 18+ boxes go with the permission. A take that is not kept loses its ticks.
+
+- **Without the permission,** the clip shows **No permission** in the list. It is not sent to Voice Lab, is left out of manifests
+  and datasets, and cannot be saved as a copy or dragged out. It no longer counts in the totals, and a script line whose only
+  clip it was needs another. **Withdrawn** in the box above the list shows only these clips. To use a clip again, tick its box and press
+  **Update kept clip**.
 - **Without an 18+ statement,** the clip can still be used, and what you send from then on no longer has that statement.
 
 It cannot reach what has already left the program: a voice made in Voice Lab, a dataset, a saved copy or a backup. Remove
