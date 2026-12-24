@@ -212,6 +212,29 @@ def test_a_take_left_out_keeps_no_statement(session):
     assert 'consent_batch' not in blank.meta
 
 
+ADULT = {'adult_use_confirmed': True, 'speaker_adult_confirmed': True}
+
+
+def test_an_18_statement_does_not_cover_words_the_batch_fills_in(session):
+    """It was ticked before there was an origin, so it says nothing about the one typed for the batch."""
+    mine, blank = many(session, 2, **ADULT)
+    mine.meta.update(origin='my own words', allowed_use='my own use')
+    session.batch.keep([mine, blank], 'typed origin', 'typed use')
+    run(session)
+    mine_said, blank_said = [json.loads(take.sidecar_path.read_text(encoding='utf-8')) for take in (mine, blank)]
+    assert mine_said['adult_use_confirmed'] is True and mine_said['speaker_adult_confirmed'] is True
+    assert not set(ADULT) & set(blank_said) and blank.meta['adult_use_confirmed'] is False
+    assert 'Kept 2 of 2 takes.' in session.status_text and '18+' in session.status_text
+
+
+def test_a_take_left_out_keeps_no_18_statement_either(session):
+    short = record(session, 2.0)
+    short.meta.update(transcript='Too short.', origin='recorded here', allowed_use='my own projects', **ADULT)
+    session.batch.keep([short])
+    run(session)
+    assert not short.kept and not any(short.meta[key] for key in ADULT)
+
+
 def test_a_take_too_short_for_its_purpose_is_left_out(session):
     short = record(session, 2.0)
     short.meta.update(transcript='Too short.', origin='recorded here', allowed_use='my own projects')

@@ -914,6 +914,7 @@
 "That speaker is not in this folder": "Ce locuteur est introuvable dans ce dossier",
 "That was the last line of the script. The script run has ended.": "C'était la dernière ligne du script. La lecture du script est terminée.",
 "The 18+ statements apply to what is written there, so tick them again for the new wording.": "Les déclarations 18+ s'appliquent à ce qui est écrit : cochez-les de nouveau pour le nouveau texte.",
+"The 18+ statements came off {count} of them, because an origin or allowed use was filled in: tick them again if they still hold.": "Les déclarations 18+ ont été retirées de {count} d'entre elles, car une origine ou un usage autorisé a été rempli : cochez-les de nouveau si elles sont toujours valables.",
 "The Check tab asks for {limit} dB or less.": "L'onglet Vérifier demande {limit} dB ou moins.",
 "The Check tab flags anything above {limit} dB.": "L'onglet Vérifier signale tout ce qui dépasse {limit} dB.",
 "The Recycle Bin is not available": "La Corbeille n'est pas disponible",

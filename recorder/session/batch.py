@@ -10,7 +10,8 @@ Keeping many takes at once still needs the statement that the person has the rig
 sitting for a list the person has in front of them: the window shows the takes and what each says about its origin and
 allowed use, with a box that is not ticked. `keep` is called only after that. The statement is never remembered: it goes on
 each take for its own Keep, is taken off again if that Keep fails, and the sidecar says it was given for a batch
-(`consent_batch`, the number of takes it covered).
+(`consent_batch`, the number of takes it covered). It is the permission alone: an 18+ statement a take has already stays
+only if the batch does not fill in the origin or allowed use it was made for.
 """
 import time
 from pathlib import Path
@@ -18,7 +19,7 @@ from pathlib import Path
 from ..clean import CleanError
 from ..handoff import HandoffError
 from ..i18n import tr
-from ..store import KeepBlocked, TrashUnavailable, now_iso
+from ..store import ADULT_STATEMENTS, KeepBlocked, TrashUnavailable, now_iso, untick
 
 SLICE_SECONDS = 0.04        # how long one tick may work, so that the window keeps moving
 STOP_TIP = 'Stop after the take being worked on. What is done stays done'
@@ -71,14 +72,19 @@ class Batch:
 
     def keep(self, takes, origin='', allowed_use=''):
         """Keep each take. `origin` and `allowed_use` fill in a take that has none: what a take says for itself is left."""
-        stated_at, covered = now_iso(), len(takes)
+        stated_at, covered, unticked = now_iso(), len(takes), []
 
         def step(take):
-            self._keep_one(take, origin, allowed_use, stated_at, covered)
+            if self._keep_one(take, origin, allowed_use, stated_at, covered):
+                unticked.append(take)
 
         def finish(stopped):
-            self.bus.status(tr('Kept {done} of {count} takes.' if not stopped else 'Stopped. Kept {done} of {count} takes.').format(
-                done=self.ok, count=len(self.items)))
+            text = tr('Kept {done} of {count} takes.' if not stopped else 'Stopped. Kept {done} of {count} takes.').format(
+                done=self.ok, count=len(self.items))
+            if unticked:
+                text += ' ' + tr('The 18+ statements came off {count} of them, because an origin or allowed use was filled '
+                                 'in: tick them again if they still hold.').format(count=len(unticked))
+            self.bus.status(text)
             self.bus.notify('meta')
 
         self._start('Keeping takes', takes, step, finish)
@@ -322,13 +328,18 @@ class Batch:
         self._start('Splitting the take', ranges, step, finish)
 
     def _keep_one(self, take, origin, allowed_use, stated_at, covered):
+        """Keep one take of a batch. Returns True when it was kept without the 18+ statements it had, because words were
+        filled in that they were not made for."""
         meta = take.meta
         before = {key: meta.get(key) for key in ('origin', 'allowed_use', 'consent_confirmed', 'consent_confirmed_at',
                                                  'consent_batch')}
-        if not str(meta.get('origin') or '').strip():
-            meta['origin'] = origin
-        if not str(meta.get('allowed_use') or '').strip():
-            meta['allowed_use'] = allowed_use
+        filled = False
+        for key, words in (('origin', origin), ('allowed_use', allowed_use)):
+            if not str(meta.get(key) or '').strip():
+                meta[key], filled = words, filled or bool(words.strip())
+        unticked = filled and any(meta.get(key) is True for key in ADULT_STATEMENTS)
+        if unticked:
+            untick(meta, ADULT_STATEMENTS)
         meta.update(consent_confirmed=True, consent_confirmed_at=stated_at, consent_batch=covered)
         try:
             self.workspace.keep_take(take)
@@ -341,14 +352,17 @@ class Batch:
         else:
             self.ok += 1
             self.bus.notify('meta', take)
+            return unticked
+        return False
 
     @staticmethod
     def _undo(meta, before):
         """A Keep that did not happen leaves no statement behind."""
         meta.update({key: value for key, value in before.items() if value is not None})
-        meta.update(consent_confirmed=False, consent_confirmed_at='')
-        if before['consent_batch'] is None:
-            meta.pop('consent_batch', None)
+        batch = before['consent_batch']
+        untick(meta)
+        if batch is not None:
+            meta['consent_batch'] = batch
 
     @staticmethod
     def _name(take):
