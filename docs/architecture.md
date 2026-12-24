@@ -180,6 +180,14 @@ is being drawn until they arrive.
   the pause chosen, it stops the take as Stop does. When the take ends it moves to the next line, counts in the next take
   against the clock, or records the line again. It never keeps and never touches the permission: that stays with Keep
   selected takes.
+- **Record from here** (`session/punch.py`, with its plain functions in `core/punch.py`) is ticked between the two. The microphone
+  is open from before the first sound is played, and all of it is recorded. Where the new recording takes over is worked out
+  afterwards, from two moments on `time.perf_counter`: when the player's last sample is heard (`Player.ended_at`) and when each
+  block was captured (`Capture.seconds_at`), both with the delay the driver reports. A delay that is not reported makes the
+  pause at the join longer and never cuts a word. The new take's original is the old one up to the point, then the new
+  recording from up to a second before it took over; that second is hidden by an ordinary cut with `punch: true`, which the new
+  take starts with, so rendering, Check joins, manifests and older versions need to know nothing about it. A part of a
+  split take carries those cuts over (`joins_between`), because a part starts from the original.
 - **The room check** (`session/roomcheck.py`) is ticked after the script run. It opens the microphone with a Capture of its
   own, not through the recording, so no spool is written and no take is made, and hands the recording's input back armed if
   it was. It moves on by the audio that arrives (three seconds of room, then the sentence until `live_pause` hears it end)

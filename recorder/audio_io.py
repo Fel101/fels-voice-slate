@@ -8,12 +8,29 @@ asked to convert, and some WDM-KS outputs refuse low rates. So the player tries 
 rate with the buffer resampled to it, then Windows' default output, and Play is never dead while any output works.
 """
 import threading
+import time
 
 import numpy as np
 
 from . import devices
 from .audio_core import resample
 from .i18n import tr
+
+
+LONGEST_DELAY = 0.5             # an output that says sound takes longer than this to be heard, in seconds, is not believed
+
+
+def _heard_after(time_info, stream):
+    """How long after a block is asked for its first sample is heard, as the driver says, or else as the stream says its
+    latency is. 0 when neither says anything that can be believed."""
+    for ask in (lambda: time_info.outputBufferDacTime - time_info.currentTime, lambda: float(stream.latency)):
+        try:
+            delay = ask()
+        except (AttributeError, TypeError, ValueError):
+            continue
+        if 0.0 < delay <= LONGEST_DELAY:
+            return delay
+    return 0.0
 
 
 def _default_stream(rate, callback, device=None):
@@ -65,6 +82,7 @@ class Player:
         self._loop = None                   # (first, end) sample indices
         self._paused = False
         self._finished = False
+        self.ended_at = None                # when the end of the buffer is heard, by time.perf_counter, once it has been reached
         self.error = None
         self.fallback = None                # why the output chosen did not play the last Play, when Windows' default did
 
@@ -113,6 +131,7 @@ class Player:
             self._pos = 0
             self._loop = None
             self._finished = False
+            self.ended_at = None
 
     def play(self, start=0.0, loop=None):
         """Play from `start` seconds. `loop` is (first, end) seconds to repeat, or None.
@@ -156,6 +175,7 @@ class Player:
             self._loop = self._loop_samples(loop)
             self._paused = False
             self._finished = False
+            self.ended_at = None
         self._stream = self._factory(rate, self._callback, device)
         self._stream.start()
 
@@ -245,6 +265,7 @@ class Player:
             out[filled:] = 0.0
             self._pos = pos
             if filled < frames:
+                self.ended_at = time.perf_counter() + _heard_after(time_info, self._stream) + filled / self._rate
                 self._finished = reached_end = True
         if reached_end:
             from sounddevice import CallbackStop

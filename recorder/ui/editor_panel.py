@@ -255,6 +255,7 @@ class EditorPanel(QWidget):
         for item, overflow in ((a.undo, 0), (a.redo, 0)):
             self.toolbar.add_action(item, overflow)
         self.toolbar.add_separator()
+        self.toolbar.add_action(a.punch, 2)
         for item, overflow in ((a.cut, 0), (a.trim, 1), (a.silence, 3), (a.fade_in, 4), (a.fade_out, 4), (a.gain, 5)):
             self.toolbar.add_action(item, overflow)
         self.toolbar.add_separator()

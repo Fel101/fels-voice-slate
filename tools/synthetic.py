@@ -87,6 +87,9 @@ class SyntheticCapture:
     def stalled(self):
         return False
 
+    def seconds_at(self, moment):
+        return self.elapsed
+
     def envelope(self):
         step = int(self.rate * 0.02)
         ends = np.arange(step, len(self._samples) + 1, step)
@@ -117,6 +120,7 @@ class NullPlayer:
         self.position = 0.0
         self.seconds = 0.0
         self.active = self.playing = self.paused = self.finished = self.looping = False
+        self.ended_at = None
 
     def load(self, samples, rate):
         self.buffer, self.rate = samples, rate

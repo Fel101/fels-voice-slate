@@ -37,6 +37,8 @@ https://github.com/user-attachments/assets/9c4553c8-8d69-43e4-bf3e-e3256375cf52
 - **Record** from a microphone, or from what your computer is playing. An armed input keeps the half second before you
   press Record, so the first word is never cut off, and it stays armed from one take to the next. On an interface with
   several inputs you choose which one.
+- **Record from here** (punch and roll). Put the playhead before a mistake and press `Ctrl+P`: you hear the seconds before it, and
+  the recording takes over from there. It becomes a new take, and the one before it stays as it was.
 - **Import** recordings, several at once, with **Import** or by dragging them onto the window: WAV, FLAC, Ogg, MP3 and AIFF,
   and with FFmpeg also the M4A that phones and Windows' Sound Recorder make, and the sound of a video.
 - **Long sessions.** A script shows one prompt per take, remembers your place, and shows which lines have a kept clip. It can

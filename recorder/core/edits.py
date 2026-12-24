@@ -54,6 +54,8 @@ def describe(edit):
     """One line for the edit list and the history, e.g. "Cut 4.20 to 5.10 s", in the window's language."""
     span = {'start': f"{edit['start_seconds']:.2f}", 'end': f"{edit['end_seconds']:.2f}"}
     op = edit.get('op', 'cut')
+    if op == 'cut' and edit.get('punch') is True:
+        return tr('The join at {start} s, where the new recording begins').format(start=span['start'])
     if op == 'silence':
         return tr('Silence {start} to {end} s').format(**span)
     if op == 'fade':

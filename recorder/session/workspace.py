@@ -13,7 +13,8 @@ import numpy as np
 from .. import audio_core as ac
 from .. import settings
 from ..core import analysis, reading
-from ..core.edits import words_key
+from ..core import punch as core_punch
+from ..core.edits import History, words_key
 from ..i18n import tr
 from ..store import ADULT_STATEMENTS, STATEMENTS, Importing, Library, Take, clean_markers, now_iso, out_of_reach, untick
 
@@ -288,14 +289,46 @@ class Workspace:
                           'origin': '', 'allowed_use': '', 'consent_confirmed': False, 'source_url': '',
                           'notes': '', 'script_line': script_line, **dict.fromkeys(ADULT_STATEMENTS, False)})
         take.meta['markers'] = clean_markers(markers, take.seconds)
+        return self._list_new(take, slug, lambda: take.meta.update(self.lib.speaker_defaults(slug)))
+
+    def add_joined(self, earlier, at, rate, source, device, flags=(), before=None, after=None, lead=0.0, edits=(), markers=()):
+        """A take recorded again from a point in it (punch.py) becomes a new take: `before`, the samples of `earlier` up to
+        `at` seconds, and `after`, what was recorded, whose first `lead` seconds are cut out by the recipe. Its processing,
+        text and markers come along, but no tick: those are given for a clip that has been heard. `earlier` is not changed."""
+        take = Take(source=source, samples=core_punch.put_together(before, after), rate=int(rate), device=device,
+                    flags=[flag for flag in earlier.flags if flag in KEPT_THROUGH_A_SPLIT and flag not in flags]
+                    + [*flags, 'punched'], speaker=earlier.speaker, unsaved=True)
+        text = str(earlier.meta.get('transcript') or '')
+        if text.strip() == str(earlier.meta.get('draft_text') or '').strip():
+            text = ''                                   # the recognizer's guess at the old reading: this one gets its own
+        take.meta.update({key: earlier.meta.get(key) or '' for key in ('origin', 'allowed_use', 'source_url', 'notes', 'label')},
+                         transcript=text, transcript_status=earlier.meta['transcript_status'] if text else 'typed',
+                         script_line=earlier.meta.get('script_line'), purpose=earlier.purpose.key,
+                         punched_from={'take': earlier.id, 'at_seconds': round(at, 3)},
+                         markers=clean_markers([m for m in earlier.meta.get('markers') or () if m < at] + list(markers),
+                                               take.seconds))
+        joins = [core_punch.join_edit(at, lead)] if lead >= ac.MIN_SELECTION_SECONDS else []
+        take.history = History([*edits, *joins], seconds=take.seconds, chain=earlier.history.chain,
+                               fade_ms=earlier.history.fade_ms)
+        take.needs_transcript_review = bool(text.strip()) and take.history.words_changed
+        return self._list_new(take, earlier.speaker or self.speaker)
+
+    def _list_new(self, take, slug, first=None):
+        """List a finished recording, write its original, and open it. `first` is done before the original is written."""
         self.takes.insert(0, take)      # own the audio before any registry read, disk write, or window update can fail
         try:
-            take.meta.update(self.lib.speaker_defaults(slug))
+            if first is not None:
+                first()
             self.lib.save_master(slug, take)
         except (OSError, RuntimeError) as e:    # a full disk or a locked folder: keep the take in memory
             # Keep writes the original once the problem is fixed, so the take is not lost.
             take.unsaved = True
             take.save_error = str(e)
+        if take.history.edits:                      # it is only right with the recipe it starts with, so that is saved now
+            try:
+                self.lib.autosave(take)
+            except (OSError, ValueError):
+                self.bus.notify('meta', take)       # autosave tries again
         self.bus.notify('takes')
         self.open_take(take)
         if not self.closing and self.on_take_added is not None:
@@ -612,6 +645,9 @@ class Workspace:
                     meta={'origin': take.meta.get('origin', ''), 'allowed_use': take.meta.get('allowed_use', ''),
                           'purpose': take.purpose.key,
                           'split_from': {'take': take.id, 'start_seconds': round(begin, 3), 'end_seconds': round(stop, 3)}})
+        joins = core_punch.joins_between(take.history.edits, begin, stop)
+        if joins:                                   # what a join hides is not part of the reading
+            part.history = History(joins, seconds=part.seconds, fade_ms=take.history.fade_ms)
         part.meta['markers'] = clean_markers([moment - begin for moment in take.meta.get('markers') or ()
                                               if begin <= moment < stop], part.seconds)
         heard = reading.words_between(words, begin, stop)

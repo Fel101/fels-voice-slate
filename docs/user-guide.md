@@ -124,6 +124,39 @@ sidecar: a new label, and [a permission you take back](#taking-a-permission-back
 
 Use **Re-record** to throw a take away (it goes to the Recycle Bin) and start another straight away.
 
+### Record from here
+
+When one sentence goes wrong in a long reading, you do not have to read it all again. This is what narrators call *punch and
+roll*:
+
+1. Put the playhead just before the mistake, in the pause before the sentence.
+2. Press `Ctrl+P`, or choose **Record from here** in the toolbar or by right-clicking the waveform.
+3. Listen. The three seconds before the playhead are played, while a countdown shows when the recording takes over.
+4. When the sound stops, read on from there, to the end or as far as you like. Then press **Stop**.
+
+![Record from here, counting down while the seconds before the playhead are played](images/punch.png)
+
+**Wear headphones.** Through speakers the microphone hears the take being played, and the end of it can be in the new recording.
+
+What you get is a new take: the old one up to that point, then what you just read. **The take before it stays in the list
+exactly as it was**, kept or not. Discard it when you have what you want.
+
+- **The join** is a cut like any other. The new take opens with the playhead two seconds before it, so **Play** lets you hear it,
+  and **Check joins** plays it on its own.
+- **If your first word was cut off**, because you came in early, it is not lost. The second before the recording took over is
+  still there, under the cut. Right-click the join, choose **Remove: The join at ...**, and cut that second yourself where you
+  want it.
+- **Your cuts and other edits** before the playhead come along, and so do the Process settings, the text, the notes, the script
+  line and the markers. The transcript is to be read again before you can keep the clip, and the permission box and the 18+
+  boxes are to be ticked again: they are statements about a clip you have heard.
+- **To leave it as it was**, press **Stop**, the record key or `Esc` before the recording takes over. Nothing is saved then.
+- **The seconds played first** are a [setting](#settings), 1 to 10.
+
+It moves the playhead to the quietest moment close by, so that the join does not fall inside a word. It needs the
+**Microphone** source, and a microphone that records at the same sample rate as the take. A take can be recorded on from its
+end, too. The whole of it can be as long as a recording for its purpose can be. If the program crashes in the middle, what you
+had read comes back as a take of its own, and the earlier take is still there to go on from.
+
 ### Checking the room and the level
 
 Before a session, **Check the room and level...** in the gear menu tells you whether the room is quiet enough and whether
@@ -368,6 +401,7 @@ nothing is permanent until you Keep, and even then the original stays.
 
 | Tool | What it does |
 |---|---|
+| **Record from here** (`Ctrl+P`) | Plays the seconds before the playhead and records on from there, as a new take. See [Record from here](#record-from-here). |
 | **Cut** (`Delete`) | Removes the selection. The two sides are joined with a short crossfade, and the cut point moves to the nearest zero crossing so it does not click. |
 | **Trim to selection** (`Ctrl+T`) | Keeps only the selection. |
 | **Silence** (`Ctrl+L`) | Replaces the selection with silence and keeps its length. |
@@ -754,6 +788,7 @@ Open them with the gear at the top right, or `Ctrl+,`.
 |---|---|
 | **Output folder** | Where speakers, originals and kept clips are stored. By default `C:\Users\<you>\Recordings\voice-clips`. A copy from before 0.5 goes on using the `voice-clips` folder in its program folder if it has recordings in it. Choose another folder and, if the old one has recordings and the new one is empty, it offers to move them: each file is copied and checked, and the old ones go only when all of them have arrived. Keep it out of synced folders unless you want a cloud copy of the recordings. |
 | **Stop tail** | How long recording carries on after you press Stop, 0 to 1 second. |
+| **Record from here plays first** | How much of the take is played before [Record from here](#record-from-here) takes over, 1 to 10 seconds. |
 | **Look** | The theme (dark, light, high contrast, or as in Windows), the size of the whole window from 100% to 200%, and the language. They are used the next time the program starts. Without a size chosen it follows Windows' own *Text size* setting, and without a language it follows Windows, if there is a translation. |
 | **Playback device** | Where takes are played. Windows' default, unless you choose one. Any take plays on any device in the list: one that will not take the take's own sample rate gets it converted. A device that is not connected stays in the list, and playback goes to the default until it is back. If the device chosen will not play at all, the take plays through Windows' default and the status line says so. |
 | **Devices** | Each microphone and output is listed once, by its full name. **List every Windows audio interface** shows each of them once for each way Windows offers it (MME, DirectSound, WASAPI and WDM-KS), with the interface after the name, for the rare computer where a device is missing otherwise. A device chosen before 0.7 is found again in either list. |
@@ -827,6 +862,10 @@ it yet. Choose **More info**, then **Run anyway**. If you would rather not, a co
 **The status line says "Could not list devices: cannot load library ... error 0xce".** The program's folder is too deep.
 Windows limits a file's full path to 260 characters, and the audio library sits about 80 characters inside the folder.
 Move the whole folder somewhere short, such as `C:\VoiceSlate`, delete its `.venv` folder, and run `setup.bat` again.
+
+**Record from here leaves a pause at the join.** The program goes by what the sound driver says about its own delay. Some
+drivers, and most Bluetooth headphones, say less than the truth, and then there is a pause before your first word. Nothing is
+cut off. Select the pause and cut it, or use headphones with a cable.
 
 **My microphone is not listed, or the meter does not move.** In Windows, open *Settings > Privacy & security >
 Microphone* and make sure access is on, including *Let desktop apps access your microphone*. Then choose **Refresh

@@ -7,6 +7,10 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Record from here** (`Ctrl+P`), the punch and roll of audiobook narrators. Put the playhead before a mistake: the seconds before
+  it are played, and the recording takes over from there. The result is a new take, joined by a cut you can hear, check and
+  change. The take before it is not changed. How much is played first is in Settings. See
+  [the guide](docs/user-guide.md#record-from-here).
 - **Withdraw permission,** for a clip, for several, or for everything a speaker has kept: right-click a take, a selection or the
   speaker list, or use the gear menu. Those clips are no longer sent to Voice Lab, exported, copied or dragged out. The list shows
   them as **No permission**, and can show only them. For a speaker it also covers kept clips the list could not load. The day is

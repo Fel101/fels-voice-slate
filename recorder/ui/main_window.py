@@ -19,7 +19,7 @@ from ..clean import CleanError
 from ..core import render
 from ..core.edits import describe
 from ..i18n import tr
-from ..session import Session, run
+from ..session import Session, punch, run
 from ..session.measure import take_key
 from ..store import Backup, BringIn, KeepBlocked, Relocation, TrashUnavailable, clean_label
 from .actions import SPEC, Actions, shortcut_text
@@ -178,6 +178,7 @@ class MainWindow(QMainWindow):
         capturing, editor, transport, workspace = s.capturing, s.editor, s.transport, s.workspace
         a.record.triggered.connect(s.record_pressed)
         a.room_check.triggered.connect(self.room_check)
+        a.punch.triggered.connect(lambda: s.punch.start())
         a.arm.triggered.connect(lambda: capturing.toggle_arm())
         a.play.triggered.connect(self.toggle_play)
         a.stop.triggered.connect(transport.stop)
@@ -501,7 +502,10 @@ class MainWindow(QMainWindow):
         s = self.session
         self.topbar.refresh_recording()
         live = self.editor_panel.live
-        live.banner.show_state(s.run.state(), s.run.active, self._record_key())
+        if s.punch.active:
+            live.banner.show_punch(s.punch.seconds_left, self._record_key())
+        else:
+            live.banner.show_state(s.run.state(), s.run.active, self._record_key())
         live.set_counting(s.run.phase == 'counting')
         if s.run.phase == 'counting':
             live.set_state(None, 0.0, s.workspace.purpose)
@@ -535,6 +539,7 @@ class MainWindow(QMainWindow):
             'auto_analyze': has_take, 'auto_fix': has_take,
             'auto_trim': has_take, 'shorten': has_take, 'cut_start': has_take, 'cut_end': has_take,
             'select_all': has_take, 'set_in': has_take, 'set_out': has_take, 'check_joins': has_take and bool(history.cuts),
+            'punch': has_take and s.capturing.source == 'mic',
             'marker': has_take or s.capturing.recording,
             'prev_marker': has_take and bool(take.meta.get('markers')),
             'next_marker': has_take and bool(take.meta.get('markers')),
@@ -597,10 +602,10 @@ class MainWindow(QMainWindow):
         s.tick()
         capturing = s.capturing
         if capturing.recording:
-            rows, elapsed, rules = capturing.envelope(), capturing.elapsed, s.workspace.purpose
-            self.editor_panel.live.set_state(rows, elapsed, rules, capturing.markers)
+            rows, elapsed, rules = capturing.envelope(), capturing.elapsed, capturing.rules
+            self.editor_panel.live.set_state(rows, elapsed, rules, capturing.shown_markers, live=not s.punch.waiting)
             self.library.set_live(rows, elapsed)
-            sub = tr('stopping...') if capturing.finishing else \
+            sub = tr('stopping...') if capturing.finishing else tr('listen, then read on') if s.punch.waiting else \
                 tr('recording  ·  max {time}').format(time=format_clock(rules.record_limit)[:5])
             self.topbar.set_time(elapsed, sub)
             self.topbar.meter.set_levels(*capturing.level)
@@ -638,7 +643,9 @@ class MainWindow(QMainWindow):
             return
         s, key = self.session, self._record_key()
         text = None
-        if s.run.phase == 'counting':
+        if s.punch.waiting:                         # the microphone is open, but nothing it hears is kept yet
+            text = tr('Listen: recording in {seconds}').format(seconds=s.punch.seconds_left) + f'  ·  {key}'
+        elif s.run.phase == 'counting':
             text = tr('Script run  ·  next line in {seconds}  ·  {key} ends').format(seconds=s.run.count_left, key=key)
         elif s.run.active:
             text = tr('Recording line {line}  {time}  ·  {key} ends the run').format(
@@ -652,6 +659,9 @@ class MainWindow(QMainWindow):
         again = run.again_key(key)
         self.actions.again.setShortcut(QKeySequence(again))
         self.actions.again.setToolTip(f'{tr(SPEC["again"][3])} ({again})')
+        here = punch.punch_key(key)
+        self.actions.punch.setShortcut(QKeySequence(here))
+        self.actions.punch.setToolTip(f'{tr(SPEC["punch"][3])} ({here})')
         self.topbar.record_key = key
         self.topbar.record.setToolTip(self.actions.record.toolTip())
         self.topbar.refresh_recording()
@@ -690,6 +700,8 @@ class MainWindow(QMainWindow):
             self.session.room.end()
         elif self.session.run.active:
             self.session.run.end()
+        elif self.session.punch.waiting:
+            self.session.punch.cancel()
         elif self.session.transport.active:
             self.session.transport.stop()
         else:
@@ -1550,7 +1562,7 @@ class MainWindow(QMainWindow):
         s = self.session
         current = settings.load(s.settings_file)
         current.setdefault('root', str(s.lib.root))
-        current['tail_seconds'] = s.capturing.tail_seconds
+        current['tail_seconds'], current['roll_seconds'] = s.capturing.tail_seconds, s.punch.roll_seconds
         try:
             current['outputs'], current['outputs_every'] = list_outputs(), list_outputs(every=True)
         except Exception:                           # no sound library, no devices: only Windows' default is offered
@@ -1575,6 +1587,7 @@ class MainWindow(QMainWindow):
             s.capturing.refresh_devices()
         self._apply_record_key()
         s.capturing.set_tail(answer['tail_seconds'])
+        s.punch.set_roll(answer.get('roll_seconds', s.punch.roll_seconds))
         if answer['root'] and Path(answer['root']) != s.lib.root:
             self._change_root(answer['root'])
         s.bus.notify('settings')
@@ -1608,6 +1621,8 @@ class MainWindow(QMainWindow):
         s, a = self.session, self.actions
         take, editor = s.current, s.editor
         menu = QMenu(self)
+        menu.addAction(a.punch)
+        menu.addSeparator()
         for name in ('cut', 'trim', 'silence', 'fade_in', 'fade_out', 'gain'):
             menu.addAction(a[name])
         menu.addSeparator()

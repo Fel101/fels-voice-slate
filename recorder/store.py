@@ -285,6 +285,17 @@ def _work_of(take):
             **{key: meta.get(key) is True for key in ADULT_STATEMENTS}}
 
 
+def _punch_of(data):
+    """Which take this one was recorded on from, and where in it: {'take', 'at_seconds'}, or None."""
+    found = data.get('punched_from')
+    if not isinstance(found, dict) or not isinstance(found.get('take'), str):
+        return None
+    at = found.get('at_seconds')
+    if isinstance(at, bool) or not isinstance(at, (int, float)) or not math.isfinite(at):
+        return None
+    return {'take': found['take'], 'at_seconds': round(float(at), 3)}
+
+
 def _split_of(data):
     """Where a part of a split take came from: {'take', 'start_seconds', 'end_seconds'}, or None."""
     found = data.get('split_from')
@@ -1411,7 +1422,7 @@ class Library:
         if isinstance(data.get('consent_batch'), int):
             take.meta['consent_batch'] = data['consent_batch']
         take.meta['draft_words'] = clean_words(data.get('words'))
-        take.meta['split_from'] = _split_of(data)
+        take.meta['split_from'], take.meta['punched_from'] = _split_of(data), _punch_of(data)
         take.master_path = master_path
         take.export_path = export_path
         take.sidecar_path = sidecar
@@ -1651,6 +1662,8 @@ class Library:
             sidecar['words'] = [list(row) for row in take.meta['draft_words']]
         if take.meta.get('split_from'):
             sidecar['split_from'] = take.meta['split_from']
+        if take.meta.get('punched_from'):
+            sidecar['punched_from'] = take.meta['punched_from']
         label = clean_label(take.meta.get('label'))
         if label:                                   # a take with no label has no such field, as before
             sidecar['label'] = label
@@ -1732,6 +1745,7 @@ class Library:
             'draft_heard': meta.get('draft_heard'),
             'draft_words': [list(row) for row in meta.get('draft_words') or ()],
             'split_from': meta.get('split_from'),
+            'punched_from': meta.get('punched_from'),
             'needs_transcript_review': bool(take.needs_transcript_review),
             'confirmed_words': take.confirmed_words,
             'draft_key': take.draft_key if isinstance(take.draft_key, str) else None,
@@ -1775,6 +1789,7 @@ class Library:
             meta['draft_heard'] = data['draft_heard']
         meta['draft_words'] = clean_words(data.get('draft_words')) or take.meta.get('draft_words') or []
         meta['split_from'] = _split_of(data) or take.meta.get('split_from')
+        meta['punched_from'] = _punch_of(data) or take.meta.get('punched_from')
         if take.kept:
             # The sidecar's permission was given for what it says. New words for the same clip need it given again.
             if any(meta.get(key, '').strip() != take.meta[key].strip() for key in ('origin', 'allowed_use')):

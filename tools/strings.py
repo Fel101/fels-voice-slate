@@ -20,6 +20,7 @@ FILES = [*sorted((ROOT / 'recorder' / 'ui').glob('*.py')), ROOT / 'recorder' / '
          ROOT / 'recorder' / 'session' / 'transport.py', ROOT / 'recorder' / 'session' / 'drafts.py',
          ROOT / 'recorder' / 'session' / 'advisor.py', ROOT / 'recorder' / 'session' / 'script.py',
          ROOT / 'recorder' / 'session' / 'run.py', ROOT / 'recorder' / 'session' / 'roomcheck.py',
+         ROOT / 'recorder' / 'session' / 'punch.py',
          ROOT / 'recorder' / 'session' / 'batch.py', ROOT / 'recorder' / 'dataset.py',
          # what the Check tab, Auto analyze and the Keep card say is worked out here, in the window's language
          ROOT / 'recorder' / 'core' / 'analysis.py', ROOT / 'recorder' / 'core' / 'autofix.py',
@@ -42,7 +43,7 @@ NAMES = {'STATEMENT', 'EMPTY_TEXT', 'OUT_OF_REACH_TEXT', 'INTRO', 'SPEC', 'TABS'
          'WHERE_THE_LEVEL_IS', 'REFUSALS', 'LAYOUTS', 'SPLITS', 'STOP_TIP', 'STOP_COPY_TIP', 'MONTHS',
          'NEEDS_FFMPEG', 'NEEDS_PYSIDE', 'NOT_FOUND', 'QT_FILE_LABELS', 'STATEMENT_WORDS', 'STATEMENT_TIP', 'STATEMENT_HEAD',
          'STATEMENT_SHORT',
-         'NO_PERMISSION_TEXT'}
+         'NO_PERMISSION_TEXT', 'WHERE', 'AS_IT_WAS', 'SOUND_STOPPED'}
 SKIP = {'F9', 'muted', 'dim', 'ghost', 'primary', 'link', 'danger', 'amber', 'violet', 'green', 'red', 'gray', 'text',
         'Record      F9', 'Reading check: {count} place differ'}
 DISPLAY_CALLS = {'status', 'notice', 'confirm', 'setText', 'setAccessibleName', 'setAccessibleDescription', 'setToolTip',

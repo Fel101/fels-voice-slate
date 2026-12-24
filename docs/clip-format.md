@@ -116,13 +116,14 @@ A UTF-8 JSON object. An example, written compactly (the program writes it with o
 | `chain` | The processing settings, below. |
 | `needs_transcript_review` | Always `false` in a kept clip: Keep requires the transcript to be confirmed after cuts. |
 | `notes` | Free text. |
-| `flags` | Facts about the take, worked out again at each Keep: `edited`, `filtered` (high-pass or hum notch on), `cleaned` (noise reduction on), `level_changed`, `limited` (limiter on), `clipped` (a sample of the kept clip, or of the recording it was made from, reaches full scale), `interrupted` (the device stopped while recording, or the program did), `dropouts` (the device reported losing audio while recording), `split` (a part of a longer take). |
+| `flags` | Facts about the take, worked out again at each Keep: `edited`, `filtered` (high-pass or hum notch on), `cleaned` (noise reduction on), `level_changed`, `limited` (limiter on), `clipped` (a sample of the kept clip, or of the recording it was made from, reaches full scale), `interrupted` (the device stopped while recording, or the program did), `dropouts` (the device reported losing audio while recording), `split` (a part of a longer take), `punched` (recorded on from a point in another take). |
 | `label` | Optional. A name the person gave the take to find it by: one line, at most 80 characters. The field is absent when the take has no label. It can change after the clip was kept (renaming a kept take rewrites only this field of the sidecar), and the WAV never changes with it, so the SHA-256 in `export` still holds. |
 | `markers` | Optional. Moments the person marked, in order: a list of `{ "seconds": 12.345 }`, in seconds on the master's timeline like the edits, to the millisecond. The field is absent when the take has none. Like `label`, it can change after the clip was kept (only this field of the sidecar is rewritten), and the WAV never changes with it. A marker can fall inside a part that was cut. |
 | `moves` | Optional. Present only on a clip that was moved to another speaker: a list, oldest first, of `{ "from": "<speaker folder>", "to": "<speaker folder>", "at": "<ISO 8601 time>" }`. `speaker` always names where the clip is now. The WAV is the same bytes, so the SHA-256 in `export` still holds. |
 | `script_line` | Optional. The line of a script the take was read from, exactly as it stood. |
 | `words` | Optional. What the speech recognizer heard, as `[word, start, end]` rows, with times in seconds on the master's timeline. A draft: the words can be wrong, and the times are rough. Present when the take had a draft. |
 | `split_from` | Optional. On a part of a take that was split: `{ "take": "<id of the long take>", "start_seconds": ..., "end_seconds": ... }`, on that take's timeline. |
+| `punched_from` | Optional, from Voice Slate 1.2.0. On a take that was recorded on from a point in another one: `{ "take": "<id of the earlier take>", "at_seconds": ... }`. The master holds the earlier recording up to `at_seconds`, then the new one. |
 | `dataset` | Only on the copy of a sidecar in an exported dataset: `{ "made_from": "original" }` or `"kept clip"`, and `"split": "train"` or `"validation"` when the dataset was split. There, `export` describes the WAV in the dataset, and `master` still names the file in the library, which is not part of the dataset. |
 
 ### Edits
@@ -132,7 +133,7 @@ original, whatever order they were made in.
 
 | `op` | Other fields | Effect |
 |---|---|---|
-| `cut` | `region`: `start`, `middle` or `end` | Remove that part. Joins are crossfaded by `join_fade_ms`, and each cut point moves to the nearest zero crossing within 5 ms. |
+| `cut` | `region`: `start`, `middle` or `end`; optional `punch`: `true` | Remove that part. Joins are crossfaded by `join_fade_ms`, and each cut point moves to the nearest zero crossing within 5 ms. `punch` says that this is where a new recording begins (`punched_from`); it is removed like any other. |
 | `silence` | | Replace that part with silence, keeping the length. |
 | `fade` | `direction`: `in` or `out` | Fade that part in from, or out to, silence. |
 | `gain` | `gain_db` (-60 to 24) | Raise or lower that part. |

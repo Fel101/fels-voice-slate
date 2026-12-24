@@ -120,6 +120,18 @@ class RunBanner(QFrame):
         self.keys.setText(keys.format(line=line, lines=lines, key=record_key, again=again_key(record_key)))
         self.show()
 
+    def show_punch(self, seconds, record_key):
+        """Record from here: how long until the recording takes over. `seconds` None: it has, and there is nothing to say."""
+        if seconds is None:
+            self.hide()
+            return
+        self.big.setFont(theme.ui_font(44, QFont.Weight.DemiBold))
+        self.big.setText(tr('Listen: recording in {seconds}').format(seconds=seconds))
+        self.big.setStyleSheet(f'color: {PALETTE["amber"]};')
+        self.keys.setText(tr('Read on when the sound stops. Wear headphones, so that the microphone does not hear it. {key} or Esc '
+                             'leaves the take as it is.').format(key=record_key))
+        self.show()
+
 
 class RecordPanel(QWidget):
     """The live waveform of the take being recorded, and where its length falls against the rules."""
@@ -153,9 +165,9 @@ class RecordPanel(QWidget):
         self.wave.setVisible(not counting)
         self.length_box.setVisible(not counting)
 
-    def set_state(self, rows, elapsed, purpose=None, markers=()):
+    def set_state(self, rows, elapsed, purpose=None, markers=(), live=True):
         rules = purpose or ac.PURPOSES[ac.DEFAULT_PURPOSE]
-        self.wave.set_state(rows, elapsed, rules.record_limit, markers)
+        self.wave.set_state(rows, elapsed, rules.record_limit, markers, live)
         self.target.set_seconds(elapsed, rules)
         self.length.setText(f'{elapsed:.1f} s  ·  ' + tr('aim for {low} to {high} s, {least} to {most} s can be kept').format(
             low=f'{rules.best_from:g}', high=f'{rules.best_to:g}', least=f'{rules.min_seconds:g}',

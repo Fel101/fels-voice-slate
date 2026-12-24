@@ -54,6 +54,7 @@ class Capturing:
         self._stay_armed = False            # the input was armed when this take started, so it is armed again after it
         self._spool = None                  # where the running take is being written as it is made
         self._spool_synced = 0.0
+        self._joined = None                 # a take recorded again from a point in it (punch.py), while that is recorded
         self._told_inputs = False           # the hint about a silent input has been given for this device
 
     # ---- state --------------------------------------------------------------------------------------------------------
@@ -65,6 +66,16 @@ class Capturing:
     @property
     def armed(self):
         return self.capture is not None and self.capture.armed and not self.capture.recording
+
+    @property
+    def rules(self):
+        """The purpose of the take being recorded: that of new takes, or of the take that is recorded from a point in it."""
+        return self._joined.take.purpose if self._joined is not None else self.workspace.purpose
+
+    @property
+    def shown_markers(self):
+        """The markers of the take being recorded, where they are in it."""
+        return self.markers if self._joined is None else [self._joined.position(moment) for moment in self.markers]
 
     @property
     def state_text(self):
@@ -175,12 +186,16 @@ class Capturing:
         capture = self.capture
         return {'device': self.device_label(), 'rate': capture.rate if capture is not None else None,
                 'channels': capture.channels if capture is not None else None,
-                'pre_roll': PRE_ROLL_SECONDS if self.source == 'mic' else 0.0, 'tail': self.tail_seconds}
+                'pre_roll': PRE_ROLL_SECONDS if self.source == 'mic' else 0.0, 'tail': self.tail_seconds,
+                'played': self._joined.roll_length if self._joined is not None else None}
 
     def envelope(self):
         """Rows of (end second, lowest, highest) of what is being recorded, or None when nothing is."""
         capture = self.capture
-        return capture.envelope() if capture is not None and capture.recording else None
+        if capture is None or not capture.recording:
+            return None
+        rows = capture.envelope()
+        return rows if self._joined is None else self._joined.outline(rows)
 
     # ---- the capture --------------------------------------------------------------------------------------------------
 
@@ -221,7 +236,8 @@ class Capturing:
                 folder=self.workspace.lib.root)))
         return True
 
-    def start(self):
+    def start(self, joined=None):
+        """Begin a take. `joined` is a Punch, when it goes on from a point in another take."""
         if self.recording:
             return False
         self._cancel_stop()
@@ -232,33 +248,42 @@ class Capturing:
             if not self.workspace.speaker:
                 self.workspace.ensure_speaker()
             capture = self._ensure_capture()
-            self.take_script_line = self.script.current
+            if joined is not None:
+                joined.check(capture)
+            self.take_script_line = self.script.current if joined is None else None
             self.interrupted = False
             self.markers = []
             capture.start()
         except Exception as e:
             self.bus.notice('error', 'Could not start recording', str(e))
             self.close_capture()
+            self._set_state('idle')
             return False
+        self._joined = joined
         self._set_state('recording')
         self.bus.status(self._open_spool(capture) or
-                        tr('Recording. Press {key} or Stop when finished.').format(key=self.record_key))
+                        (tr('Listen, and read on when the sound stops. {key} or Esc before that leaves the take as it is.')
+                         if joined is not None else
+                         tr('Recording. Press {key} or Stop when finished.')).format(key=self.record_key))
         return True
 
     def add_marker(self):
         """Mark the newest sound of the take being recorded, to find it again afterwards. The time counts the half second
         kept from before Record, as the take does. Returns False when nothing is being recorded."""
         capture = self.capture
-        if capture is None or not capture.recording:
+        if capture is None or not capture.recording or (self._joined is not None and self._joined.waiting):
             return False
         self.markers.append(round(capture.elapsed, 3))
         self.bus.status(tr('Marker {number} at {seconds} s. It stays with the take.').format(
-            number=len(self.markers), seconds=f'{capture.elapsed:.1f}'))
+            number=len(self.markers), seconds=f'{self.shown_markers[-1]:.1f}'))
         return True
 
     def stop(self):
         """Begin the stop: the take ends once the tail has passed (see tick)."""
         if self.finishing or self.capture is None or not self.capture.recording:
+            return
+        if self._joined is not None and self._joined.waiting:
+            self._joined.cancel()
             return
         self._stop = (self.capture, self.clock() + self.tail_seconds)
         self.finishing = True
@@ -281,11 +306,13 @@ class Capturing:
             return
         self._write_spool(capture)
         self.elapsed = max(capture.elapsed, capture.wall_elapsed)       # the clock keeps counting if the device stops
+        if self._joined is not None:
+            self.elapsed = self._joined.position(self.elapsed)
         if not capture.alive() or capture.stalled():
             self.interrupted = True
             self.finish_take()
-        elif self.elapsed >= self.workspace.purpose.record_limit:
-            rules = self.workspace.purpose
+        elif self.elapsed >= self.rules.record_limit:
+            rules = self.rules
             key = rules.key
             self.finish_take(message=tr(
                 'Stopped at {seconds} s, the longest recording for a sentence. Trim the take or split it at its pauses.'
@@ -324,7 +351,9 @@ class Capturing:
             return
         self.interrupted = True
         try:
-            self.finish_take()
+            if self.finish_take() is None:
+                self.bus.status(tr('Capture error: {error}. The device was released.').format(error=error))
+                return
             self.bus.status(tr('Capture error: {error}. The audio captured before the error was saved.').format(error=error))
         except Exception as e:
             self.close_capture()
@@ -344,15 +373,18 @@ class Capturing:
         device = self._device_of(capture)
         kind = capture.backend.kind
         dropouts = capture.dropouts
+        joined = self._joined
         self.close_capture()
         flags = (['interrupted'] if self.interrupted else []) + (['dropouts'] if dropouts else [])
         # If this fails the spool stays on disk: it is the take, for the next start to pick up.
-        take = self.workspace.add_take(samples, rate, kind, device, flags, script_line=self.take_script_line,
-                                       markers=self.markers)
+        add = self.workspace.add_take if joined is None else joined.add
+        take = add(samples, rate, kind, device, flags, script_line=self.take_script_line, markers=self.markers)
         self.markers = []
         self._drop_spool(take)
         if take is None:
             self._set_state('idle')
+            if joined is not None and self._stay_armed and not self.interrupted and not self.workspace.closing:
+                self._rearm()
             return None
         self.ended_by = 'device' if self.interrupted else reason
         self._set_state('interrupted' if self.interrupted else 'stopped')
@@ -366,6 +398,9 @@ class Capturing:
                                'it.' if dropouts == 1 else
                                'Take saved, but the device lost audio {count} times during it. Listen for gaps before you '
                                'keep it.').format(count=dropouts))
+        elif joined is not None and message is None:
+            self.bus.status(tr('Saved as a new take, joined at {seconds} s. Press Play to hear the join. The take before it is '
+                               'still in the list.').format(seconds=f'{joined.joined_at:.1f}'))
         else:
             self.bus.status(message or 'Take saved. Review it, then Keep.')
         if self._stay_armed and not self.interrupted and close_error is None and not self.workspace.closing:
@@ -379,7 +414,7 @@ class Capturing:
                 self.capture.close()
             except Exception:
                 pass
-        self.capture = None
+        self.capture = self._joined = None
         self.level = (-120.0, -120.0)
         self.bus.notify('recording')
 
@@ -395,7 +430,7 @@ class Capturing:
         try:
             self._spool = self.workspace.lib.open_spool(self.workspace.speaker, capture.rate, capture.channels,
                                                         capture.backend.kind, self._device_of(capture),
-                                                        self.take_script_line, self.workspace.purpose.key)
+                                                        self.take_script_line, self.rules.key)
         except OSError as e:
             self._spool = None
             return tr('Recording, but only in memory until you stop: {error}').format(error=e)

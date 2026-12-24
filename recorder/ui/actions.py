@@ -13,6 +13,8 @@ from . import icons
 SPEC = {
     # recording and listening
     'record': ('Record', 'record', ['F9'], 'Start recording, or stop and keep what was captured', False),
+    'punch': ('Record from here', 'punch', ['Ctrl+P'], 'Punch and roll: hear the seconds before the playhead, then record from '
+                                                        'there. It becomes a new take, and this one stays as it is', False),
     'arm': ('Arm', 'arm', ['Ctrl+M'], 'Open the input so the meter is live, and keep the last half second before Record',
             True),
     'play': ('Play', 'play', ['Space'], 'Play or pause from the playhead', False),

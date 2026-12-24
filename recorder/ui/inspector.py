@@ -988,7 +988,9 @@ class RecordCard(QFrame):
         channels = f"  ·  {info['channels']} ch" if info['channels'] else ''
         self.values['device'].setText(info['device'] or tr('No device'))
         self.values['capture'].setText(rate + channels)
-        self.values['pre_roll'].setText(tr('{seconds} s kept before Record').format(seconds=f"{info['pre_roll']:g}")
+        self.values['pre_roll'].setText(tr('{seconds} s of the take are played first').format(seconds=f"{info['played']:.1f}")
+                                        if info['played'] else
+                                        tr('{seconds} s kept before Record').format(seconds=f"{info['pre_roll']:g}")
                                         if info['pre_roll'] else tr('none for system audio'))
         self.values['tail'].setText(tr('{seconds} s after Stop').format(seconds=f"{info['tail']:g}"))
         folder = f"{workspace.name_of(workspace.speaker) or tr('My voice')}\\masters\\"

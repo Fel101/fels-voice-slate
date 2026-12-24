@@ -726,14 +726,16 @@ class LiveWaveView(QWidget):
         self.elapsed = 0.0
         self.limit = ac.PURPOSES[ac.DEFAULT_PURPOSE].record_limit
         self.markers = []
+        self.live = True                    # False while Record from here plays what comes before: nothing new is kept yet
         self.setMinimumHeight(140)
         self.setAccessibleName('The recording so far')
 
-    def set_state(self, rows, elapsed, limit=None, markers=()):
+    def set_state(self, rows, elapsed, limit=None, markers=(), live=True):
         self.rows = rows if rows is not None else np.zeros((0, 3), dtype=np.float32)
         self.elapsed = float(elapsed)
         self.limit = limit or self.limit
         self.markers = list(markers)
+        self.live = live
         self.update()
 
     def window_end(self):
@@ -765,8 +767,10 @@ class LiveWaveView(QWidget):
         draw_ruler(p, w, 0.0, end, x_of)
         draw_markers(p, self.markers, QRectF(GUTTER, RULER, plot_w, h - RULER), x_of)
         x = x_of(min(self.elapsed, end))
-        p.setPen(QPen(color('red'), 2))
+        p.setPen(QPen(color('red' if self.live else 'text'), 2))
         p.drawLine(QPointF(x, RULER), QPointF(x, h))
+        if not self.live:
+            return
         badge = QRectF(GUTTER + 12, RULER + 12, 62, 22)
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(color('red', 40))

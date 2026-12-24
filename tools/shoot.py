@@ -20,14 +20,15 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-STATES = ['edit', 'process', 'check', 'analyze', 'record', 'empty', 'compact', 'reading', 'script', 'countin', 'light',
+STATES = ['edit', 'process', 'check', 'analyze', 'record', 'empty', 'compact', 'reading', 'script', 'countin', 'punch', 'light',
           'settings', 'about', 'shortcuts', 'copy', 'handoff', 'manifest', 'dataset', 'speaker', 'keepmany', 'handsfree',
           'roomcheck']
 DIALOGS = ('settings', 'about', 'shortcuts', 'copy', 'handoff', 'manifest', 'dataset', 'speaker', 'keepmany', 'handsfree',
            'roomcheck', 'roomspeak')
 RUN = ('countin', 'runlisten', 'runheard')
 # drawn only when asked for with --only, to look at a state the documents do not show
-CHECKS = ['unreachable', 'runlisten', 'runheard', 'roomspeak', 'delivery', 'markers']
+CHECKS = ['unreachable', 'runlisten', 'runheard', 'roomspeak', 'delivery', 'markers', 'punchrecord', 'punched']
+PUNCH = ('punch', 'punchrecord', 'punched')
 SAMPLE = ('The morning ferry left the harbour just as the fog began to lift from the water, and the gulls followed '
           'it out past the lighthouse.')
 SCRIPT = ('The morning ferry left the harbour just as the fog began to lift.\n'
@@ -235,6 +236,38 @@ def run_take(app, window, state):
     window._refresh_run()
 
 
+def punch_take(app, window, state):
+    """Record from here: the seconds before the playhead being played, the recording after it has taken over, or the new take."""
+    import synthetic
+    from recorder import capture
+    session = window.session
+    seconds = {'punch': 0.5, 'punchrecord': 5.2, 'punched': 7.0}[state]
+
+    def opened(source, device, pre_roll, channel=None):
+        made = synthetic.SyntheticCapture(seconds)
+        made.recording = False
+        return made
+
+    capture.open_capture = opened
+    session.punch.start(8.0)
+    session.tick()                              # the microphone is sending, so what comes before is played
+    player = session.transport.player
+    player.position = 1.2
+    if state != 'punch':
+        player.ended_at = 0.0                   # it has been heard to its end
+        session.capturing.capture.elapsed = 2.0
+        session.tick()
+        session.capturing.capture.elapsed = seconds
+    if state == 'punched':
+        session.capturing.finish_take()
+        settle(app, session)
+        measure(app, window)
+        return
+    window.flush()
+    window._tick()
+    window.timer.stop()
+
+
 def room_dialog(session, state):
     """The room and level check: what one check found, with a voice a little low, or the step of reading the sentence. No
     microphone is opened: the result is given, as the check would leave it."""
@@ -370,6 +403,9 @@ def main():
                 render(window, app, out / 'record.png', size, args.scale)
             elif state in RUN:
                 run_take(app, window, state)
+                render(window, app, out / f'{state}.png', size, args.scale)
+            elif state in PUNCH:
+                punch_take(app, window, state)
                 render(window, app, out / f'{state}.png', size, args.scale)
             elif state == 'analyze':
                 analyze_take(app, window)

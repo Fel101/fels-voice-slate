@@ -13,6 +13,7 @@ Keys, all optional:
 - `asr_python` and `asr_model`: the optional speech recognizer used for draft transcripts (see the README).
 - `asr_language`: a language code such as `en` for the recognizer. Without it the language is detected for each clip.
 - `tail_seconds`: how long recording continues after Stop, 0 to 1.
+- `roll_seconds`: how much of the take is played before Record from here takes over, 1 to 10.
 - `purpose`: what new takes are for: `reference`, `sentence` or `audition`.
 - `global_hotkey`: `true` lets the record key start and stop a recording while another program is in front (off by default).
 - `record_key`: the record key, such as `F9` or `Ctrl+Shift+R`.
@@ -42,6 +43,8 @@ CLIPS_FOLDER = 'voice-clips'
 USER_ROOT = Path.home() / 'Recordings' / CLIPS_FOLDER
 SYNCED_PREFIXES = ('onedrive', 'dropbox', 'google drive', 'googledrive', 'icloud')
 DEFAULT_TAIL_SECONDS = 0.5
+DEFAULT_ROLL_SECONDS = 3.0
+ROLL_RANGE = (1.0, 10.0)
 DEFAULT_RECORD_KEY = 'F9'
 THEMES = ('dark', 'light', 'contrast', 'system')
 TEXT_SCALES = (1.0, 1.25, 1.5, 1.75, 2.0)
@@ -172,15 +175,26 @@ def update(changes, path=None):
     return data
 
 
+def _seconds(data, key, default, low, high):
+    """A length of time from the settings, kept in its range. Anything that is not a number gives the default."""
+    try:
+        value = float((data if data is not None else load()).get(key, default))
+    except (TypeError, ValueError):
+        return default
+    if value != value or value in (float('inf'), float('-inf')):
+        return default
+    return min(max(value, low), high)
+
+
 def tail_seconds(data=None):
     """The stop tail from the settings, kept between 0 and 1. Anything that is not a number gives the default."""
-    try:
-        value = float((data if data is not None else load()).get('tail_seconds', DEFAULT_TAIL_SECONDS))
-    except (TypeError, ValueError):
-        return DEFAULT_TAIL_SECONDS
-    if value != value or value in (float('inf'), float('-inf')):
-        return DEFAULT_TAIL_SECONDS
-    return min(max(value, 0.0), 1.0)
+    return _seconds(data, 'tail_seconds', DEFAULT_TAIL_SECONDS, 0.0, 1.0)
+
+
+def roll_seconds(data=None):
+    """How much is played before Record from here takes over, kept between 1 and 10. Anything that is not a number gives the
+    default."""
+    return _seconds(data, 'roll_seconds', DEFAULT_ROLL_SECONDS, *ROLL_RANGE)
 
 
 def global_hotkey(data=None):
