@@ -72,7 +72,12 @@ opened again and its edits are still editable.
 
 A take's **label** and **markers** are not part of the recipe. They say nothing about the sound, so they are left out of
 what tells a kept take that it has changed (`store._work_of`), have no undo steps, and on a kept clip go straight into its
-sidecar (`Library._save_label_and_markers`), leaving the WAV and its SHA-256 alone. Markers are seconds on the original's
+sidecar (`Library.save_details`), leaving the WAV and its SHA-256 alone. So does a **statement taken back** (the permission or
+an 18+ one, unticked on a kept clip): `Workspace.set_meta` writes it at once, because everything that sends or exports a clip
+goes by the sidecar, and `Take.taken_back` holds it for the autosave to try again when the file was in use. Withdraw permission
+does the same for many takes (`Batch.withdraw`), and for a speaker's clips that are not in the list (`Library.withdraw_file`).
+`Take.withdrawn` is what the window asks before it copies, drags or sends a clip. Statements only ever leave a sidecar this
+way: Keep alone puts one in. Markers are seconds on the original's
 timeline, like the recipe's times. While recording, `Capturing.markers` collects them from `Capture.elapsed`, which counts
 the pre-roll, and `Workspace.add_take` gives them to the take.
 
@@ -175,6 +180,14 @@ is being drawn until they arrive.
   the pause chosen, it stops the take as Stop does. When the take ends it moves to the next line, counts in the next take
   against the clock, or records the line again. It never keeps and never touches the permission: that stays with Keep
   selected takes.
+- **Record from here** (`session/punch.py`, with its plain functions in `core/punch.py`) is ticked between the two. The microphone
+  is open from before the first sound is played, and all of it is recorded. Where the new recording takes over is worked out
+  afterwards, from two moments on `time.perf_counter`: when the player's last sample is heard (`Player.ended_at`) and when each
+  block was captured (`Capture.seconds_at`), both with the delay the driver reports. A delay that is not reported makes the
+  pause at the join longer and never cuts a word. The new take's original is the old one up to the point, then the new
+  recording from up to a second before it took over; that second is hidden by an ordinary cut with `punch: true`, which the new
+  take starts with, so rendering, Check joins, manifests and older versions need to know nothing about it. A part of a
+  split take carries those cuts over (`joins_between`), because a part starts from the original.
 - **The room check** (`session/roomcheck.py`) is ticked after the script run. It opens the microphone with a Capture of its
   own, not through the recording, so no spool is written and no take is made, and hands the recording's input back armed if
   it was. It moves on by the audio that arrives (three seconds of room, then the sentence until `live_pause` hears it end)

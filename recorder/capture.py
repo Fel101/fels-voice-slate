@@ -19,6 +19,7 @@ from .i18n import tr
 # because a cold start can take a moment.
 STALL_SECONDS = 2.0
 FIRST_BLOCK_SECONDS = 10.0
+LONGEST_DELAY = 0.5             # a driver that says sound took longer than this to arrive, in seconds, is not believed
 HEARD_LEVEL, SILENT_LEVEL = 0.01, 0.0005        # -40 and -66 dBFS: an input above the first has sound, below the second none
 
 
@@ -29,6 +30,16 @@ def _mono_levels(x):
     peak = float(np.max(np.abs(m)))
     rms = float(np.sqrt(np.mean(m.astype(np.float64) ** 2)))
     return 20 * np.log10(max(peak, 1e-6)), 20 * np.log10(max(rms, 1e-6))
+
+
+def captured_at(now, time_info, frames, rate):
+    """When the last sample of a block reached the microphone, on the clock `now` is from: `now`, when the block arrived, less
+    the time the driver says it took to get here. A driver that says nothing that can be believed gives `now` itself."""
+    try:
+        delay = time_info.currentTime - time_info.inputBufferAdcTime - frames / rate
+    except (AttributeError, TypeError, ZeroDivisionError):
+        return now
+    return now - delay if 0.0 < delay <= LONGEST_DELAY else now
 
 
 def _span(x):
@@ -105,7 +116,8 @@ class _MicBackend:
 
         def callback(indata, frames, time_info, status):
             block = indata if whole else indata[:, picked]
-            on_block(np.array(block, dtype=np.float32), bool(status.input_overflow or status.input_underflow))
+            at = captured_at(time.perf_counter(), time_info, frames, self.rate)
+            on_block(np.array(block, dtype=np.float32), bool(status.input_overflow or status.input_underflow), at)
 
         self._stream = self._sd.InputStream(device=self.device, samplerate=self.rate, channels=self._opened,
                                             dtype='float32', callback=callback)
@@ -248,6 +260,7 @@ class Capture:
         self._frames = 0
         self._columns = []                     # (frames so far, lowest, highest) per recorded block: the live waveform
         self._loudness = []                    # (frames so far, RMS dBFS) per recorded block: when the voice was last heard
+        self._arrivals = []                    # (frames so far, when the last of them was captured) per block since start()
         self._spooled = 0                      # how many of the blocks new_blocks has handed out
         self.dropouts = 0                      # how many times the device said it lost audio during this take
         self._loudest = np.zeros(2)            # the highest peak so far on each of two inputs
@@ -294,9 +307,21 @@ class Capture:
         out[:, 0] /= self.rate
         return out
 
-    def _on_block(self, x, lost=False):
+    def seconds_at(self, moment):
+        """Where in the recording a moment fell, in seconds from its start. `moment` is by time.perf_counter. None until the
+        device has sent something since `start`. Blocks arrive a little early or late, so this goes by the middle one of those
+        that came within a second of the moment."""
+        with self._lock:
+            arrivals = list(self._arrivals)
+        if not arrivals or not self.rate:
+            return None
+        near = [at - frames / self.rate for frames, at in arrivals if abs(at - moment) <= 1.0]
+        return moment - float(np.median(near or [at - frames / self.rate for frames, at in arrivals[-50:]]))
+
+    def _on_block(self, x, lost=False, at=None):
         """A block from the device. `lost` says the device lost audio just before it. The first block of a stream can say
-        that about nothing but the stream starting, so it is not counted."""
+        that about nothing but the stream starting, so it is not counted. `at` is when its last sample was captured, by
+        time.perf_counter; without it, now."""
         levels = _mono_levels(x)
         peaks = np.abs(x).max(axis=0) if x.ndim == 2 and x.shape[1] == 2 and len(x) else None
         with self._lock:
@@ -310,6 +335,7 @@ class Capture:
                 self.dropouts += bool(lost and not first)
                 self._blocks.append(x)
                 self._frames += len(x)
+                self._arrivals.append((self._frames, time.perf_counter() if at is None else at))
                 if len(x):
                     self._columns.append((self._frames, *_span(x)))
                     self._loudness.append((self._frames, levels[1]))
@@ -337,6 +363,7 @@ class Capture:
             self._ring.clear()
             self._ring_frames = 0
             self._spooled = 0
+            self._arrivals = []
             self.dropouts = 0
             self._recording = True
             self._started = time.monotonic()

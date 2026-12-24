@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from helpers import fill, record
-from recorder.store import Take
+from recorder.store import KeepBlocked, Take
 
 
 @pytest.fixture
@@ -121,6 +121,67 @@ def test_the_moved_take_is_where_a_restart_finds_it(make_session, session, two):
     again.workspace.select_speaker(other)
     [back] = again.workspace.takes
     assert back.id == take.id and back.restored and back.meta['transcript'] == 'Words typed.' and back.history.edits
+
+
+TICKS = ('consent_confirmed', 'adult_use_confirmed', 'speaker_adult_confirmed')
+
+
+def test_a_take_not_kept_leaves_its_ticks_behind(session, two):
+    """They were given for one person's voice. The take arrived ready to keep, under the other person's origin."""
+    first, other = two
+    session.lib.remember(first, 'Anna, at her desk', 'anything')
+    session.lib.remember(other, 'Ben, signed release', 'a dataset only')
+    take = record(session)
+    session.workspace.set_meta(transcript='Words spoken in the take.', consent_confirmed=True)
+    session.workspace.set_meta(adult_use_confirmed=True, speaker_adult_confirmed=True)
+    session.workspace.move_take(other)
+    assert take.meta['origin'] == 'Ben, signed release'
+    assert [take.meta[key] for key in TICKS] == [False, False, False] and take.meta['consent_confirmed_at'] == ''
+    assert 'Moved to Other Speaker.' in session.status_text and 'tick' in session.status_text
+    with pytest.raises(KeepBlocked, match='permission'):
+        session.workspace.keep_take(take)
+
+
+def test_a_take_with_its_own_origin_leaves_its_ticks_behind_too(session, two):
+    first, other = two
+    take = record(session)
+    fill(session)
+    session.workspace.set_meta(adult_use_confirmed=True)
+    session.workspace.move_take(other)
+    assert take.meta['origin'] == 'recorded in my room' and [take.meta[key] for key in TICKS] == [False, False, False]
+
+
+def test_a_move_with_nothing_ticked_says_nothing_about_ticks(session, two):
+    first, other = two
+    record(session)
+    session.workspace.move_take(other)
+    assert session.status_text == 'Moved to Other Speaker.'
+
+
+def test_a_move_that_fails_leaves_the_ticks_on(session, two, monkeypatch):
+    first, other = two
+    take = record(session)
+    fill(session)
+    session.workspace.set_meta(adult_use_confirmed=True)
+
+    def refuse(take):
+        raise OSError('the disk is full')
+
+    monkeypatch.setattr(session.lib, 'autosave', refuse)
+    with pytest.raises(OSError, match='disk is full'):
+        session.workspace.move_take(other)
+    assert take.speaker == first and take.meta['consent_confirmed'] is True and take.meta['adult_use_confirmed'] is True
+
+
+def test_a_kept_clip_moves_with_its_statements_as_the_question_says(session, two):
+    first, other = two
+    take = record(session)
+    fill(session)
+    session.workspace.set_meta(adult_use_confirmed=True, speaker_adult_confirmed=True)
+    session.keep()
+    session.workspace.move_take(other)
+    data = json.loads(take.sidecar_path.read_text(encoding='utf-8'))
+    assert [data[key] for key in TICKS] == [True, True, True] and [take.meta[key] for key in TICKS] == [True, True, True]
 
 
 def test_a_move_is_refused_while_recording(session, two, open_fake):

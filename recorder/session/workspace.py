@@ -13,9 +13,10 @@ import numpy as np
 from .. import audio_core as ac
 from .. import settings
 from ..core import analysis, reading
-from ..core.edits import words_key
+from ..core import punch as core_punch
+from ..core.edits import History, words_key
 from ..i18n import tr
-from ..store import ADULT_STATEMENTS, Importing, Library, Take, clean_markers, now_iso, out_of_reach
+from ..store import ADULT_STATEMENTS, STATEMENTS, Importing, Library, Take, clean_markers, now_iso, out_of_reach, untick
 
 Step = namedtuple('Step', 'key label done detail')           # a rule that must be met before Keep
 Advice = namedtuple('Advice', 'key text')                     # something worth knowing that does not block Keep
@@ -23,14 +24,14 @@ Readiness = namedtuple('Readiness', 'steps ready advice')
 
 META_FIELDS = ('transcript', 'origin', 'allowed_use', 'source_url', 'consent_confirmed', 'notes', 'label', 'purpose',
                *ADULT_STATEMENTS)
-TICKED_FIELDS = ('consent_confirmed', *ADULT_STATEMENTS)       # yes or no, never text
-STATED_FIELDS = ('origin', 'allowed_use')                     # what the permission tick is a statement about
+STATED_FIELDS = ('origin', 'allowed_use')                     # what the ticks are statements about
 KEPT_THROUGH_A_SPLIT = ('interrupted', 'dropouts')            # facts about the recording, which each part shares
 
 
 def kept_total(takes):
-    """(how many of `takes` are kept, how long their kept clips are in seconds), as their sidecars say: no audio is read."""
-    kept = [take for take in takes if take.kept]
+    """(how many of `takes` are kept, how long their kept clips are in seconds), as their sidecars say: no audio is read. A
+    clip whose permission was withdrawn is not one to count on."""
+    kept = [take for take in takes if take.kept and not take.withdrawn]
     return len(kept), sum(take.kept_seconds or 0.0 for take in kept)
 
 
@@ -288,14 +289,48 @@ class Workspace:
                           'origin': '', 'allowed_use': '', 'consent_confirmed': False, 'source_url': '',
                           'notes': '', 'script_line': script_line, **dict.fromkeys(ADULT_STATEMENTS, False)})
         take.meta['markers'] = clean_markers(markers, take.seconds)
+        return self._list_new(take, slug, lambda: take.meta.update(self.lib.speaker_defaults(slug)))
+
+    def add_joined(self, earlier, at, rate, source, device, flags=(), before=None, after=None, lead=0.0, edits=(), markers=()):
+        """A take recorded again from a point in it (punch.py) becomes a new take: `before`, the samples of `earlier` up to
+        `at` seconds, and `after`, what was recorded, whose first `lead` seconds are cut out by the recipe. Its processing,
+        text and markers come along, but no tick: those are given for a clip that has been heard. `earlier` is not changed."""
+        take = Take(source=source, samples=core_punch.put_together(before, after), rate=int(rate), device=device,
+                    flags=[flag for flag in earlier.flags if flag in KEPT_THROUGH_A_SPLIT and flag not in flags]
+                    + [*flags, 'punched'], speaker=earlier.speaker, unsaved=True)
+        text = str(earlier.meta.get('transcript') or '')
+        if text.strip() == str(earlier.meta.get('draft_text') or '').strip():
+            text = ''                                   # the recognizer's guess at the old reading: this one gets its own
+        take.meta.update({key: earlier.meta.get(key) or '' for key in ('origin', 'allowed_use', 'source_url', 'notes', 'label')},
+                         transcript=text, transcript_status=earlier.meta['transcript_status'] if text else 'typed',
+                         script_line=earlier.meta.get('script_line'), purpose=earlier.purpose.key,
+                         punched_from={'take': earlier.id, 'at_seconds': round(at, 3)},
+                         markers=clean_markers([m for m in earlier.meta.get('markers') or () if m < at] + list(markers),
+                                               take.seconds))
+        joins = [core_punch.join_edit(at, lead)] if lead >= ac.MIN_SELECTION_SECONDS else []
+        take.history = History([*edits, *joins], seconds=take.seconds, chain=earlier.history.chain,
+                               fade_ms=earlier.history.fade_ms)
+        take.needs_transcript_review = bool(text.strip()) and take.history.words_changed
+        return self._list_new(take, earlier.speaker or self.speaker)
+
+    def _list_new(self, take, slug, first=None):
+        """List a finished recording, write its original, and open it. `first` is done before the original is written."""
         self.takes.insert(0, take)      # own the audio before any registry read, disk write, or window update can fail
         try:
-            take.meta.update(self.lib.speaker_defaults(slug))
+            if first is not None:
+                first()
             self.lib.save_master(slug, take)
         except (OSError, RuntimeError) as e:    # a full disk or a locked folder: keep the take in memory
             # Keep writes the original once the problem is fixed, so the take is not lost.
             take.unsaved = True
             take.save_error = str(e)
+        if take.history.edits:                      # it is only right with the recipe it starts with, so that is saved now
+            try:
+                saved = self.lib.autosave(take)
+            except (OSError, ValueError):
+                saved = False
+            if not saved:                           # also when its original is still only in memory: the recipe follows it
+                self.bus.notify('meta', take)
         self.bus.notify('takes')
         self.open_take(take)
         if not self.closing and self.on_take_added is not None:
@@ -362,28 +397,89 @@ class Workspace:
         take = self.current
         if take is None:
             return
-        changed, reworded = False, False
+        changed, reworded, unticked = False, False, set()
         for key, value in fields.items():
             if key not in META_FIELDS:
                 raise KeyError(key)
-            value = bool(value) if key in TICKED_FIELDS else ('' if value is None else str(value))
+            value = bool(value) if key in STATEMENTS else ('' if value is None else str(value))
             if take.meta.get(key) != value:
                 reworded = reworded or (key in STATED_FIELDS and take.meta.get(key, '').strip() != value.strip())
                 take.meta[key] = value
                 changed = True
+                if key in STATEMENTS and not value:
+                    unticked.add(key)
                 if key == 'consent_confirmed':
                     take.meta['consent_confirmed_at'] = now_iso() if value else ''
                     take.meta.pop('consent_batch', None)        # this take's own statement, from here on
                     if not value:                               # the optional statements rest on the permission
                         take.meta.update(dict.fromkeys(ADULT_STATEMENTS, False))
-        if reworded and take.meta.get('consent_confirmed') and 'consent_confirmed' not in fields:
-            # The permission is given for what is written there, so new words need it given again, and so do the
-            # optional statements that rest on it.
-            take.meta.update(consent_confirmed=False, consent_confirmed_at='', **dict.fromkeys(ADULT_STATEMENTS, False))
-            take.meta.pop('consent_batch', None)
-            self.bus.status('The permission applies to what is written there, so tick the box again for the new wording.')
+        # Each tick is given for what is written there, so new words need it given again. That goes for the optional
+        # statements too when they were ticked before the permission. One given together with the words is for them.
+        stale = [key for key in STATEMENTS if reworded and take.meta.get(key) is True and key not in fields]
+        if stale:
+            untick(take.meta, stale)
+            if 'consent_confirmed' in stale:
+                self.bus.status('The permission applies to what is written there, so tick the box again for the new wording.')
+            else:
+                self.bus.status('The 18+ statements apply to what is written there, so tick them again for the new wording.')
+        if take.kept and unticked & take.kept_statements:
+            self._take_back(take, unticked & take.kept_statements)
         if changed:
             self.bus.notify('meta', take)
+
+    def _take_back(self, take, statements):
+        """The person has unticked statements of a kept clip. That does not wait for Keep, which needs the permission: the
+        sidecar stops saying so now, and Voice Lab, the manifest and a dataset go by the sidecar."""
+        take.taken_back |= statements
+        try:
+            self.lib.save_details(take)
+        except (OSError, ValueError) as e:          # another program has the file open, say. Autosave tries again
+            self.bus.status(tr('What you took back is not saved in the kept clip yet: {error}. It is tried again.').format(
+                error=e))
+            return
+        if 'consent_confirmed' in statements:
+            self.bus.status('Permission taken back. This clip is not sent, exported or copied until you tick the box and '
+                            'update it. Copies already sent or saved stay as they are.')
+        else:
+            self.bus.status('Taken back in the kept clip too. Copies already sent or saved stay as they are.')
+
+    def withdraw(self, take):
+        """Take the permission off a take, open or not, and the 18+ statements that rest on it. In a kept clip's sidecar that
+        is written at once. Raises OSError or ValueError when it cannot be: the take holds on to it, nothing is sent or
+        exported meanwhile, and autosave tries again."""
+        held = take.kept_statements if take.kept else frozenset()
+        untick(take.meta)
+        take.taken_back |= held
+        try:
+            if held:
+                self.lib.save_details(take)
+                if take.taken_back:
+                    raise OSError(tr('{file} is not in its folder any more').format(file=Path(take.sidecar_path).name))
+        finally:
+            self.bus.notify('meta', take)
+
+    def to_withdraw(self):
+        """(takes, sidecars) that hold a permission of the speaker in front: the takes in the list, kept or not, and the
+        sidecars of kept clips that are not in it."""
+        takes = [take for take in self.takes if (take.kept and not take.withdrawn) or
+                 any(take.meta.get(key) is True for key in STATEMENTS)]
+        listed = {Path(take.sidecar_path).resolve() for take in self.takes if take.sidecar_path is not None}
+        others = [path for path in self.lib.permitted(self.speaker) if path.resolve() not in listed] if self.speaker else []
+        return takes, others
+
+    def settle_taken_back(self, takes=None):
+        """Before kept clips are sent or exported: True once the sidecars of these takes (every take held, when None) say
+        what has been taken back. False when one cannot be written, and would still go out with the old statement."""
+        if takes is None:
+            self._remember_takes()
+            takes = [take for held in self._session_takes.values() for take in held]
+        for take in takes:
+            if take.taken_back:
+                try:
+                    self.lib.save_details(take)
+                except (OSError, ValueError):
+                    pass
+        return not any(take.taken_back for take in takes)
 
     def use_what_was_heard(self):
         """Replace the transcript of the open take with what the recognizer heard, when the speaker said something else."""
@@ -551,6 +647,9 @@ class Workspace:
                     meta={'origin': take.meta.get('origin', ''), 'allowed_use': take.meta.get('allowed_use', ''),
                           'purpose': take.purpose.key,
                           'split_from': {'take': take.id, 'start_seconds': round(begin, 3), 'end_seconds': round(stop, 3)}})
+        joins = core_punch.joins_between(take.history.edits, begin, stop)
+        if joins:                                   # what a join hides is not part of the reading
+            part.history = History(joins, seconds=part.seconds, fade_ms=take.history.fade_ms)
         part.meta['markers'] = clean_markers([moment - begin for moment in take.meta.get('markers') or ()
                                               if begin <= moment < stop], part.seconds)
         heard = reading.words_between(words, begin, stop)
@@ -591,7 +690,8 @@ class Workspace:
         """File a take (the open one unless another is given) under another speaker. Returns the old files that could
         not be removed, or None if nothing was moved. Raises ValueError or OSError, with the take where it was.
 
-        The take keeps its edits, text and undo history. It leaves this speaker's list and joins the other's, and if it
+        The take keeps its edits, text and undo history, but one that is not kept leaves its ticks behind (Library.move_take).
+        It leaves this speaker's list and joins the other's, and if it
         was the open take, the next one in the list opens.
         """
         take = take or self.current
@@ -601,6 +701,7 @@ class Workspace:
             self.bus.status('Stop the recording before moving a take.')
             return None
         index = self.takes.index(take) if take in self.takes else 0
+        before, ticked = take.speaker, not take.kept and any(take.meta.get(key) is True for key in STATEMENTS)
         left = self.lib.move_take(take, slug)
         if take in self.takes:
             self.takes.remove(take)
@@ -617,9 +718,13 @@ class Workspace:
             self.bus.notify('current')
         if take.changed:
             self.bus.notify('meta', take)           # its autosave file stayed behind: it is written again in the new place
-        self.bus.status(tr('Moved to {speaker}.').format(speaker=name) if not left else
-                        tr('Moved to {speaker}, but these old files could not be removed: {files}.').format(
-                            speaker=name, files=', '.join(p.name for p in left)))
+        text = tr('Moved to {speaker}.').format(speaker=name) if not left else \
+            tr('Moved to {speaker}, but these old files could not be removed: {files}.').format(
+                speaker=name, files=', '.join(p.name for p in left))
+        if ticked:
+            text += ' ' + tr('What you had ticked was for {before}, so tick it again for {speaker}.').format(
+                before=self.name_of(before) or before, speaker=name)
+        self.bus.status(text)
         return left
 
     def discard(self, permanent=False):

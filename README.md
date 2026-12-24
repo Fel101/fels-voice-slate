@@ -24,7 +24,8 @@ file that records what is in the clip and how it can be used.
 > **Record only voices you own or have permission to use.** The app will not keep a clip until you confirm that, and
 > [Responsible use](docs/responsible-use.md) explains what it means and why it asks.
 
-Version 0.7 in 3 minutes, with sound: the program itself, filmed while a script drives it through a session. Wren
+Three minutes with sound: the program itself, filmed while a script drives it through a session. It was made with version 0.7,
+so what came later, such as sending clips to Voice Lab and Record from here, is not in it. Wren
 narrates and Mira is the voice being recorded. Both voices were designed in [Fel's Voice
 Lab](https://github.com/Fel101/fels-voice-lab) from written descriptions, so no person's recording is in it.
 
@@ -37,6 +38,8 @@ https://github.com/user-attachments/assets/9c4553c8-8d69-43e4-bf3e-e3256375cf52
 - **Record** from a microphone, or from what your computer is playing. An armed input keeps the half second before you
   press Record, so the first word is never cut off, and it stays armed from one take to the next. On an interface with
   several inputs you choose which one.
+- **Record from here** (punch and roll). Put the playhead before a mistake and press `Ctrl+P`: you hear the seconds before it, and
+  the recording takes over from there. It becomes a new take, and the one before it stays as it was.
 - **Import** recordings, several at once, with **Import** or by dragging them onto the window: WAV, FLAC, Ogg, MP3 and AIFF,
   and with FFmpeg also the M4A that phones and Windows' Sound Recorder make, and the sound of a video.
 - **Long sessions.** A script shows one prompt per take, remembers your place, and shows which lines have a kept clip. It can
@@ -94,6 +97,8 @@ https://github.com/user-attachments/assets/9c4553c8-8d69-43e4-bf3e-e3256375cf52
 | The light theme | Keeping several takes takes a statement, every time |
 | ![The Save for Voice Lab dialog with a link to get Voice Lab](docs/images/handoff.png) | ![About, with the other apps of Fel's Studio](docs/images/about.png) |
 | Save for Voice Lab, when Voice Lab is not on this computer | About: the version, and the other apps of Fel's Studio |
+| ![Record from here, counting down while the seconds before the mistake are played](docs/images/punch.png) | ![The room and level check](docs/images/roomcheck.png) |
+| Record from here: the seconds before the mistake, then the recording takes over | The room and level check, before a session |
 
 ## Install
 
@@ -110,18 +115,19 @@ and settings stay where they are.
 
 **Checking the download.** Each release, from 1.0.0 on, has a file called `SHA256SUMS` beside the installer. It holds the
 installer's SHA-256 hash, and GitHub records that both files were built from this repository by its release workflow, with an
-attestation. Download `SHA256SUMS` into the same folder as the installer, open PowerShell there, and run this with the
-installer's real name. It prints `True` when the installer is the file that was released:
+attestation. Download `SHA256SUMS` into the same folder as the installer, open PowerShell there, and run these two lines. They
+print `True` when the installer named in `SHA256SUMS` is the file that was released:
 
 ```powershell
-(Get-FileHash .\Fels-Voice-Slate-1.0.1-Setup.exe).Hash -eq (Get-Content .\SHA256SUMS).Split(' ')[0]
+$sum, $file = (Get-Content .\SHA256SUMS) -split '\s+\*?'
+(Get-FileHash $file).Hash -eq $sum
 ```
 
-With [GitHub's command line](https://cli.github.com/) (`gh`), you can also check the attestation. It answers
+With [GitHub's command line](https://cli.github.com/) (`gh`), you can then check the attestation in the same window. It answers
 *Verification succeeded* when the file was built from this repository by its release workflow:
 
 ```powershell
-gh attestation verify .\Fels-Voice-Slate-1.0.1-Setup.exe --repo Fel101/fels-voice-slate
+gh attestation verify $file --repo Fel101/fels-voice-slate
 ```
 
 **To run it from the source** you need **Python 3.12 or newer** ([python.org](https://www.python.org/downloads/)). Draft

@@ -734,7 +734,8 @@ def test_toolbar_buttons_run_the_actions_and_follow_their_enabled_state(window, 
 def test_the_settings_dialog_returns_what_was_typed_and_none_for_what_was_cleared(qapp, monkeypatch):
     monkeypatch.setattr(clean, 'locate', lambda configured=None: None)
     dialog = dialog_mod.SettingsDialog({'root': 'C:/clips', 'tail_seconds': 0.3, 'ffmpeg': 'C:/tools/ffmpeg.exe'})
-    assert dialog.values() == {'root': 'C:/clips', 'tail_seconds': 0.3, 'ffmpeg': 'C:/tools/ffmpeg.exe', 'asr_python': None,
+    assert dialog.values() == {'root': 'C:/clips', 'tail_seconds': 0.3, 'roll_seconds': 3.0, 'ffmpeg': 'C:/tools/ffmpeg.exe',
+                               'asr_python': None,
                                'asr_model': None, 'asr_language': None, 'global_hotkey': False, 'output_device': None,
                                'all_interfaces': False, 'record_key': None, 'theme': 'dark', 'text_scale': None,
                                'language': None}

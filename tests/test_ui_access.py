@@ -388,11 +388,32 @@ def test_ticking_the_box_beside_keep_is_the_permission(window, session):
     assert take.meta['consent_confirmed'] is True
 
 
-def test_the_optional_statements_are_their_own_boxes_on_the_clip_page(window, session):
+def test_the_optional_statements_say_the_whole_of_it_to_a_screen_reader(window):
+    boxes = window.inspector.ready.statements
+    assert 'adult (18+) content' in boxes['adult_use_confirmed'].accessibleName()
+    assert '18 or older' in boxes['speaker_adult_confirmed'].accessibleName()
+
+
+def test_a_small_window_does_not_ask_for_the_tick_twice(window, session, qapp):
+    """The box is right under where the line was, and the room is needed."""
+    record(session, 12.0)
+    window.resize(1440, 900)
+    window.flush()
+    ui_helpers.pump(qapp, 6)
+
+    def lines():
+        return ' '.join(label.text() for label in window.inspector.ready.findChildren(QLabel))
+    assert 'Tick the box below' in lines()
+    window.resize(MIN_SIZE)
+    ui_helpers.pump(qapp, 6)
+    assert 'Tick the box below' not in lines() and 'to fix' in window.inspector.ready.verdict.text()
+
+
+def test_the_optional_statements_are_their_own_boxes_beside_the_permission(window, session):
     take = record(session, 12.0)
     fill(session)
     window.flush()
-    boxes = window.inspector.clip.statements
+    boxes = window.inspector.ready.statements
     assert list(boxes) == ['adult_use_confirmed', 'speaker_adult_confirmed']
     assert not any(box.isChecked() for box in boxes.values())
     boxes['adult_use_confirmed'].setChecked(True)

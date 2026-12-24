@@ -333,7 +333,7 @@ def test_the_window_can_read_the_live_envelope_only_while_recording(session, ope
 
 def test_the_take_info_reports_the_device_once_it_is_open(session, open_fake):
     assert session.capturing.info() == {'device': 'Test microphone', 'rate': None, 'channels': None,
-                                        'pre_roll': 0.5, 'tail': 0.5}
+                                        'pre_roll': 0.5, 'tail': 0.5, 'played': None}
     session.capturing.toggle_arm()
     assert session.capturing.info()['rate'] == RATE and session.capturing.info()['channels'] == 1
 

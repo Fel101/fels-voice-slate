@@ -73,6 +73,7 @@ PERMISSION_USE_CHARS = 400
 # being used for adult (18+) content, and the speaker's confirmation that they are 18 or older. The sidecar has each one
 # only when it is ticked, and an app with 18+ content uses a voice made from the clip only when it has both.
 ADULT_STATEMENTS = ('adult_use_confirmed', 'speaker_adult_confirmed')
+STATEMENTS = ('consent_confirmed', *ADULT_STATEMENTS)       # everything a person ticks about the voice
 # What Keep works out afresh each time. Anything else among a take's flags is a fact about how it was recorded.
 WORKED_OUT_FLAGS = {'recovered', 'imported', 'clipped', 'edited', 'filtered', 'cleaned', 'level_changed', 'limited'}
 RESERVED_NAMES = {'CON', 'PRN', 'AUX', 'NUL', *(f'COM{n}' for n in range(10)), *(f'LPT{n}' for n in range(10))}
@@ -246,6 +247,33 @@ def _markers_json(markers):
     return [{'seconds': moment} for moment in markers]
 
 
+def untick(meta, statements=STATEMENTS):
+    """Take these statements off a take's details. The optional ones rest on the permission, so they go when it does."""
+    if 'consent_confirmed' in statements:
+        meta['consent_confirmed_at'] = ''
+        meta.pop('consent_batch', None)
+        statements = STATEMENTS
+    meta.update(dict.fromkeys(statements, False))
+
+
+def take_out(data, statements):
+    """Take statements out of a kept clip's sidecar, `data`: the permission and, with it, the 18+ statements that rest on it,
+    or only some of those. The day the permission was withdrawn is noted, until Keep writes the clip again."""
+    if 'consent_confirmed' in statements:
+        statements = STATEMENTS
+    for key in statements:
+        data.pop(key, None)
+    if 'consent_confirmed' in statements:
+        data['consent_confirmed'] = False
+        data.pop('consent_confirmed_at', None)
+        data.pop('consent_batch', None)
+        data['consent_withdrawn_at'] = now_iso()
+
+
+def _statements_of(take):
+    return frozenset(key for key in STATEMENTS if take.meta.get(key) is True)
+
+
 def _work_of(take):
     """What Keep writes of a take, apart from its label and markers, which reach the sidecar by their own way: they say
     nothing about the sound, so changing them on a kept clip leaves it as it was kept. Every card in the list
@@ -255,6 +283,17 @@ def _work_of(take):
     return {'edits': history.edits, 'chain': history.chain, 'fade_ms': history.fade_ms, 'purpose': meta.get('purpose'),
             **{key: str(meta.get(key) or '').strip() for key in text},
             **{key: meta.get(key) is True for key in ADULT_STATEMENTS}}
+
+
+def _punch_of(data):
+    """Which take this one was recorded on from, and where in it: {'take', 'at_seconds'}, or None."""
+    found = data.get('punched_from')
+    if not isinstance(found, dict) or not isinstance(found.get('take'), str):
+        return None
+    at = found.get('at_seconds')
+    if isinstance(at, bool) or not isinstance(at, (int, float)) or not math.isfinite(at):
+        return None
+    return {'take': found['take'], 'at_seconds': round(float(at), 3)}
 
 
 def _split_of(data):
@@ -338,6 +377,8 @@ class Take:
     kept_work: dict = field(default=None, repr=False)          # what the sidecar holds, to tell when a kept take has changed
     kept_sha256: str = field(default=None, repr=False)         # the kept WAV's SHA-256, which names the Keep it came from
     kept_seconds: float = field(default=None, repr=False)      # how long the kept clip is, as its sidecar says
+    kept_statements: frozenset = field(default=frozenset(), repr=False)     # the statements its sidecar holds
+    taken_back: set = field(default_factory=set, repr=False)   # those the person has unticked that it still holds
     spool: Path = field(default=None, repr=False)              # the recording on disk, until its original is written
     frames: int = 0                   # how long the original is, known without reading it
     channels: int = 1
@@ -428,9 +469,19 @@ class Take:
         return self.export_path is not None
 
     @property
+    def withdrawn(self):
+        """True when the kept clip has no permission: it was withdrawn, and neither a tick nor anything else but a new Keep
+        gives it back. Nothing is made with such a clip. One whose sidecar could not be written yet counts already."""
+        return self.kept and ('consent_confirmed' not in self.kept_statements or 'consent_confirmed' in self.taken_back)
+
+    @property
     def changed(self):
-        """True when a kept take holds edits or text that its kept clip and sidecar do not have yet."""
-        return self.kept and self.kept_work is not None and self.kept_work != _work_of(self)
+        """True when a kept take holds edits or text that its kept clip and sidecar do not have yet, or its permission was
+        taken back and has been given again."""
+        if not self.kept or self.kept_work is None:
+            return False
+        given = self.meta.get('consent_confirmed') is True and 'consent_confirmed' not in self.kept_statements
+        return given or self.kept_work != _work_of(self)
 
     @property
     def join_fade_ms(self):
@@ -1361,7 +1412,7 @@ class Library:
                     history=history,
                     meta={**text, 'transcript_status': status if status in TRANSCRIPT_STATUSES else 'typed',
                           'purpose': ac.purpose_of(data.get('purpose')).key,
-                          'consent_confirmed': bool(data.get('consent_confirmed')),
+                          'consent_confirmed': data.get('consent_confirmed') is True,
                           'consent_confirmed_at': confirmed_at if isinstance(confirmed_at, str) else '',
                           **{key: data.get(key) is True for key in ADULT_STATEMENTS},
                           'saved_transcript': text['transcript'], 'label': label, 'saved_label': label,
@@ -1371,14 +1422,14 @@ class Library:
         if isinstance(data.get('consent_batch'), int):
             take.meta['consent_batch'] = data['consent_batch']
         take.meta['draft_words'] = clean_words(data.get('words'))
-        take.meta['split_from'] = _split_of(data)
+        take.meta['split_from'], take.meta['punched_from'] = _split_of(data), _punch_of(data)
         take.master_path = master_path
         take.export_path = export_path
         take.sidecar_path = sidecar
         take.moves = _moves_of(data)
         take.kept_sha256 = data['export'].get('sha256')
         take.kept_seconds = kept_length(data['export'], export_path)
-        take.kept_work = _work_of(take)
+        take.kept_work, take.kept_statements = _work_of(take), _statements_of(take)
         take.confirmed_words = words_key(history)
         return take
 
@@ -1542,7 +1593,8 @@ class Library:
         take.export_path, take.sidecar_path = export_path, sidecar_path
         take.kept_sha256 = sidecar['export']['sha256']
         take.kept_seconds = sidecar['export']['duration_seconds']
-        take.kept_work = _work_of(take)
+        take.kept_work, take.kept_statements = _work_of(take), _statements_of(take)
+        take.taken_back.clear()
         take.confirmed_words = words_key(take.history)
         take.meta['saved_label'] = clean_label(take.meta.get('label'))
         take.meta['saved_markers'] = _markers_of(sidecar)
@@ -1610,6 +1662,8 @@ class Library:
             sidecar['words'] = [list(row) for row in take.meta['draft_words']]
         if take.meta.get('split_from'):
             sidecar['split_from'] = take.meta['split_from']
+        if take.meta.get('punched_from'):
+            sidecar['punched_from'] = take.meta['punched_from']
         label = clean_label(take.meta.get('label'))
         if label:                                   # a take with no label has no such field, as before
             sidecar['label'] = label
@@ -1641,12 +1695,12 @@ class Library:
         """Save what has changed on a take since Keep last wrote it. Returns True if a file was written.
 
         A take that is not kept gets an autosave file beside its original, holding its cuts, Process settings, text, label
-        and markers. So does a kept take that has been changed since, until Keep writes the changes; its label and markers
-        go straight into its sidecar, and a kept take that has been put back as it was loses the file. A take whose original is not on disk
+        and markers. So does a kept take that has been changed since, until Keep writes the changes; its label and markers,
+        and a statement taken back, go straight into its sidecar, and a kept take that has been put back as it was loses the file. A take whose original is not on disk
         (yet, or any more) has nowhere to be saved, and nothing is written. Raises OSError or ValueError when the write
         fails.
         """
-        wrote = self._save_label_and_markers(take) if take.kept else False
+        wrote = self.save_details(take) if take.kept else False
         master = self._master_file(take)
         if master is None or not master.is_file():
             return wrote
@@ -1691,6 +1745,7 @@ class Library:
             'draft_heard': meta.get('draft_heard'),
             'draft_words': [list(row) for row in meta.get('draft_words') or ()],
             'split_from': meta.get('split_from'),
+            'punched_from': meta.get('punched_from'),
             'needs_transcript_review': bool(take.needs_transcript_review),
             'confirmed_words': take.confirmed_words,
             'draft_key': take.draft_key if isinstance(take.draft_key, str) else None,
@@ -1734,6 +1789,7 @@ class Library:
             meta['draft_heard'] = data['draft_heard']
         meta['draft_words'] = clean_words(data.get('draft_words')) or take.meta.get('draft_words') or []
         meta['split_from'] = _split_of(data) or take.meta.get('split_from')
+        meta['punched_from'] = _punch_of(data) or take.meta.get('punched_from')
         if take.kept:
             # The sidecar's permission was given for what it says. New words for the same clip need it given again.
             if any(meta.get(key, '').strip() != take.meta[key].strip() for key in ('origin', 'allowed_use')):
@@ -1756,14 +1812,16 @@ class Library:
                 take.flags = ['recovered'] + [f for f in flags if isinstance(f, str) and f != 'recovered']
         take.restored = True
 
-    def _save_label_and_markers(self, take):
-        """Write a kept take's label and markers into its sidecar, leaving everything else in the file as it is: the WAV
-        and the SHA-256 that names it do not change."""
+    def save_details(self, take):
+        """Write what does not wait for Keep into a kept take's sidecar: its label and markers, and any statement the person
+        has taken back (`take.taken_back`), so that nothing goes on using the voice by it. A statement only ever leaves the
+        file here; one that is given is written by Keep. Everything else in the file stays as it is: the WAV and the SHA-256
+        that names it do not change. Returns True if the file was written. Raises OSError or ValueError."""
         label = clean_label(take.meta.get('label'))
         markers = clean_markers(take.meta.get('markers'), take.seconds)
         path = take.sidecar_path
-        if (label, markers) == (clean_label(take.meta.get('saved_label')), take.meta.get('saved_markers') or []) \
-                or path is None or not Path(path).is_file():
+        same = (label, markers) == (clean_label(take.meta.get('saved_label')), take.meta.get('saved_markers') or [])
+        if (same and not take.taken_back) or path is None or not Path(path).is_file():
             return False
         path = Path(path)
         data = json.loads(path.read_text(encoding='utf-8'))
@@ -1774,19 +1832,54 @@ class Library:
                 data[key] = value
             else:
                 data.pop(key, None)
+        gone = frozenset(STATEMENTS if 'consent_confirmed' in take.taken_back else take.taken_back)
+        if gone:
+            take_out(data, gone)
         self._write_json(path, data)
         take.meta['saved_label'], take.meta['saved_markers'] = label, markers
+        if gone:
+            take.taken_back.clear()
+            take.kept_statements -= gone
+            if take.kept_work is not None:
+                take.kept_work = {**take.kept_work, **{key: False for key in ADULT_STATEMENTS if key in gone}}
         return True
+
+    def permitted(self, slug):
+        """The sidecars of a speaker's kept clips that hold the permission to use the voice, read from the folder: a clip the
+        list could not load, because its original has gone say, is one of them, and a manifest would have it."""
+        found, folder = [], self.folder(slug)
+        for sidecar in sorted(folder.glob('*.json')) if folder.is_dir() else []:
+            try:
+                data = json.loads(sidecar.read_text(encoding='utf-8'))
+            except ValueError:
+                continue                            # not JSON: nothing can go by it
+            except OSError:
+                found.append(sidecar)               # it cannot be read now, so it may
+                continue
+            if isinstance(data, dict) and data.get('schema') in KNOWN_SCHEMAS and data.get('consent_confirmed') is True:
+                found.append(sidecar)
+        return found
+
+    def withdraw_file(self, sidecar):
+        """Withdraw the permission in the sidecar of a clip that is not in the list. Raises OSError or ValueError."""
+        data = json.loads(Path(sidecar).read_text(encoding='utf-8'))
+        if not isinstance(data, dict):
+            raise ValueError(tr('the sidecar is not a clip description'))
+        take_out(data, STATEMENTS)
+        self._write_json(Path(sidecar), data)
 
     def revert(self, take):
         """Put a kept take back as its sidecar describes it, dropping the changes made since Keep (and their undo steps).
 
         Raises SidecarProblem, OSError or ValueError, with the take as it was, when the sidecar cannot be used.
         """
+        if take.taken_back:                         # not saved yet, and going back must not bring it back
+            self.save_details(take)
         sidecar = Path(take.sidecar_path)
         kept = self._take_from_sidecar(sidecar.parent, sidecar, json.loads(sidecar.read_text(encoding='utf-8')))
         take.history, take.meta = kept.history, kept.meta
         take.kept_work, take.kept_sha256, take.kept_seconds = kept.kept_work, kept.kept_sha256, kept.kept_seconds
+        take.kept_statements = kept.kept_statements
         take.needs_transcript_review, take.confirmed_words = False, kept.confirmed_words
         take.draft_key = take.draft_request = None
         take.restored = False
@@ -1898,7 +1991,8 @@ class Library:
         The take's files are copied to the new speaker's folder and checked before any old file is removed, so a whole
         copy of the take exists at every moment, whatever fails. A kept clip keeps its permission, origin and allowed
         use; its sidecar is written for the new speaker and gains a `moves` entry saying where it came from. A take that
-        is not kept takes the new speaker's remembered origin and allowed use, unless it was given its own.
+        is not kept takes the new speaker's remembered origin and allowed use, unless it was given its own, and leaves
+        its ticks behind: they were given for the other person's voice.
 
         Raises ValueError, in words the person can read, when the take cannot be moved, and OSError when a file cannot
         be written. In both cases the take is where it was.
@@ -1930,6 +2024,7 @@ class Library:
             take.device = {k: v for k, v in take.device.items() if k not in ('legacy_pending', 'file')}
             take.speaker = slug
             self._adopt_defaults(take, old, slug)
+            untick(take.meta)
             self.autosave(take)
         except BaseException:
             take.master_path, take.device, take.speaker = before[:3]

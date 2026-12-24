@@ -25,7 +25,9 @@ from .widgets import ElidedCombo, button, caption, chip, format_total, hbox, lab
 
 SOURCES = {'mic': 'Mic', 'system': 'System', 'import': 'Import'}
 STATUS_COLOURS = {'In review': 'amber', 'Kept': 'green', 'Changed': 'amber', 'Not kept': 'muted', 'Recording': 'red',
-                  'Not saved': 'red'}
+                  'Not saved': 'red', 'No permission': 'red'}
+NO_PERMISSION_TEXT = ('The permission for this clip was taken back. It is not sent, exported or copied until you tick the box '
+                      'and update it.')
 EMPTY_TEXT = 'No takes yet.\nPress Record, or import a recording.'
 OUT_OF_REACH_TEXT = 'Your recordings folder cannot be reached, so its takes cannot be shown.'
 ROW_HEIGHT = 74
@@ -35,10 +37,12 @@ ROW_ROLE = Qt.ItemDataRole.UserRole
 Row = namedtuple('Row', 'take title sub status tip named opened live reading')    # reading: None, 0 or how many differ
 ORDERS = (('newest', 'Newest first'), ('oldest', 'Oldest first'), ('script', 'Script order'))
 MONTHS = ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec')
-SHOWN = (('all', 'All takes'), ('not_kept', 'Not kept'), ('kept', 'Kept'), ('changed', 'Changed'), ('line', 'Current line'))
+SHOWN = (('all', 'All takes'), ('not_kept', 'Not kept'), ('kept', 'Kept'), ('changed', 'Changed'),
+         ('withdrawn', 'Withdrawn'), ('line', 'Current line'))
 CHOICE_TIPS = {'script': 'The takes of each script line together, in the order of the script, then the takes of no line',
                'kept': 'Takes with a kept clip, changed since or not',
                'changed': 'Kept clips with changes that Update kept clip has not written yet',
+               'withdrawn': 'Kept clips whose permission was taken back',
                'line': 'The takes of the script line shown above the waveform'}
 
 
@@ -55,7 +59,7 @@ def arrange(takes, order='newest', shown='all', lines=(), line=None):
     `line`), in the order chosen. In script order the takes of each line come in the order they were read, and takes of no
     line in the script come last, newest first."""
     keep = {'not_kept': lambda take: not take.kept, 'kept': lambda take: take.kept,
-            'changed': lambda take: take.changed,
+            'changed': lambda take: take.changed, 'withdrawn': lambda take: take.withdrawn,
             'line': lambda take: line is not None and take.meta.get('script_line') == line}.get(shown, lambda take: True)
     out = [take for take in takes if keep(take)]
     if order == 'oldest':
@@ -106,7 +110,9 @@ def tip_for(take, number, label_text):
         lines.append(f'"{text[:140]}{"..." if len(text) > 140 else ""}"')
     if take.changed:
         lines.append(tr('Changed since it was kept. Update kept clip writes the changes.'))
-    if take.kept:
+    if take.withdrawn:
+        lines.append(tr(NO_PERMISSION_TEXT))
+    elif take.kept:
         lines.append(tr('Drag the card into Explorer or another program to copy the clip.'))
     return '\n'.join(lines)
 
@@ -138,7 +144,7 @@ class TakeModel(QAbstractListModel):
             return Row(None, tr('Recording...'), f'{tr("Now")}  ·  {source}', 'Recording', '', False, True, True, None)
         workspace = self.session.workspace
         number = self.numbers.get(take, 0)
-        status = ('Changed' if take.changed else 'Kept' if take.kept else 'Not saved' if take.unsaved else
+        status = ('No permission' if take.withdrawn else 'Changed' if take.changed else 'Kept' if take.kept else 'Not saved' if take.unsaved else
                   'In review' if take is workspace.current else 'Not kept')
         name = clean_label(take.meta.get('label'))
         if name:
@@ -549,8 +555,9 @@ class LibraryPanel(QWidget):
     # ---- dragging clips out ----
 
     def make_drag(self, takes):
-        """The drag that carries the WAV files of kept clips out of the window, or None when none of the takes has one."""
-        kept = [take for take in takes if take.export_path is not None and Path(take.export_path).is_file()]
+        """The drag that carries the WAV files of kept clips out of the window, or None when none of the takes has one that
+        may be used."""
+        kept = [take for take in takes if take.kept and not take.withdrawn and Path(take.export_path).is_file()]
         if not kept:
             return None
         mime = QMimeData()
@@ -575,6 +582,8 @@ class LibraryPanel(QWidget):
         if drag is not None:
             # Only copying is offered: whatever a clip is dropped on can copy it but cannot move it out of the library.
             self.run_drag(drag, Qt.DropAction.CopyAction)
+        elif any(take.withdrawn for take in takes):
+            self.session.bus.status(NO_PERMISSION_TEXT)
 
     def refresh_choices(self):
         """Takes of the current line can be shown while there is a script: without one, the list shows all of them."""

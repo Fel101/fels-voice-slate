@@ -63,6 +63,10 @@ class FakeCapture:
         self.stall = False
         self.wall = 1.0
         self.lone_input = None
+        self.zero = None                    # when its first sample was captured, by the test's clock; None: nothing has come
+
+    def seconds_at(self, moment):
+        return None if self.zero is None else moment - self.zero
 
     @property
     def level(self):
@@ -138,6 +142,7 @@ class FakePlayer:
         self.pos = 0.0
         self.loop = None
         self._open = self._paused = self.finished = False
+        self.ended_at = None                # when the end is heard: the test sets it
         self.log = []
 
     @property

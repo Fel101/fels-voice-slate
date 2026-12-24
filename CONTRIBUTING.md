@@ -75,7 +75,9 @@ desktop icon, which starts it with no console, is made by `.venv\Scripts\python 
 8. Run the tests and pyflakes (above) before you open the pull request.
 
 **Things the tests cannot cover.** A real microphone, system-audio capture and playback depend on the machine. If your
-change touches them, try it by hand and say in the pull request what you tried and on which hardware.
+change touches them, try it by hand and say in the pull request what you tried and on which hardware. `python
+tools/device_check.py` does most of it in four minutes: it plays made-up sound through your speakers, listens with your
+microphone, and says what it measured. You do not have to speak, and what it records is deleted.
 
 **Translating.** The window's text is in JSON files in `recorder/resources/lang`, with the English as the key. To correct a
 translation, edit the file. To see what a language lacks, run `python tools/strings.py --missing de`. To add a language, add it to

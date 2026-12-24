@@ -132,7 +132,7 @@ class Script:
             line = take.meta.get('script_line')
             if line is not None:
                 counts[line] = counts.get(line, 0) + 1
-                kept[line] = kept.get(line, 0) + bool(take.kept)
+                kept[line] = kept.get(line, 0) + (take.kept and not take.withdrawn)
         return [Line(number, text, counts.get(text, 0), kept.get(text, 0)) for number, text in enumerate(self.lines, 1)]
 
     def next_to_record(self, takes):

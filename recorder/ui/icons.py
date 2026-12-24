@@ -18,6 +18,7 @@ SOLID = 'fill="{c}" stroke="{c}" stroke-width="1.4" stroke-linejoin="round"'
 SHAPES = {
     # transport
     'record': ('<circle cx="12" cy="12" r="6.5" {solid}/>', SOLID),
+    'punch': ('<path d="M5 5v14" {solid}/><circle cx="14.5" cy="12" r="5" {solid}/>', SOLID),
     'stop': ('<rect x="6.5" y="6.5" width="11" height="11" rx="2" {solid}/>', SOLID),
     'play': ('<path d="M8.5 5.8v12.4L18.8 12z" {solid}/>', SOLID),
     'pause': ('<rect x="6.8" y="5.5" width="3.8" height="13" rx="1" {solid}/>'

@@ -14,6 +14,7 @@ without a display, a microphone or a speaker.
 - `advisor`: Auto analyze (what could be better, in plain words) and Auto fix (one undo step)
 - `script`: script mode
 - `run`: reading the script hands-free: the next line, the end of a take after a pause, and a count-in
+- `punch`: recording a take again from a point in it (punch and roll)
 - `batch`: keeping, discarding or moving many takes, a slice at a time
 """
 import time
@@ -31,6 +32,7 @@ from .capturing import Capturing
 from .drafts import Drafts
 from .editor import Editor
 from .measure import Measurements
+from .punch import Punch
 from .roomcheck import RoomCheck
 from .run import ScriptRun
 from .script import FILE_NAME, Script
@@ -54,6 +56,7 @@ class Session:
         self.editor = Editor(self.bus, self.workspace)
         self.transport = Transport(self.bus, self.workspace, self.editor, player, clock)
         self.run = ScriptRun(self.bus, self.workspace, self.script, self.capturing, self.settings_file, clock)
+        self.punch = Punch(self.bus, self.workspace, self.editor, self.transport, self.capturing, self.settings_file, clock)
         self.room = RoomCheck(self.bus, self.workspace, self.capturing, clock)
         self.transport.set_output(data.get('output_device'), settings.every_interface(data))
         self.drafts = Drafts(self.bus, self.workspace, self.jobs, self.settings_file, clock)
@@ -97,6 +100,10 @@ class Session:
             self.capturing.tick()
         except Exception as e:                  # a meter or device error must not lose the take; see capture_failed
             self.capturing.capture_failed(e)
+        try:
+            self.punch.tick()
+        except Exception as e:                  # before it takes over nothing is lost; after that the recording goes on
+            self.punch.cancel(tr('Record from here has stopped: {error}').format(error=e))
         try:
             self.run.tick()
         except Exception as e:                  # a fault in the run ends it; the take going on is the recording's own

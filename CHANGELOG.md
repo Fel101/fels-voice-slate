@@ -5,6 +5,45 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-24
+
+**Not tried yet on real devices:** Record from here has been tested with a simulated sound card, not with a real microphone and
+headphones. Your first take is never changed by it, so it is safe to try. If there is a long pause at the join, or a word is cut
+off, please [open an issue](https://github.com/Fel101/fels-voice-slate/issues/new/choose) and name your microphone and headphones.
+
+### Added
+
+- **Record from here** (`Ctrl+P`), the punch and roll of audiobook narrators. Put the playhead before a mistake: the seconds before
+  it are played, and the recording takes over from there. The result is a new take, joined by a cut you can hear, check and
+  change. The take before it is not changed. How much is played first is in Settings. See
+  [the guide](docs/user-guide.md#record-from-here).
+- **A guided check of a computer's own microphone and speakers,** for a copy of the source: `python tools/device_check.py` plays
+  made-up sound, listens to it, and says what it measured. Nobody has to speak, and what it records is deleted.
+- **Withdraw permission,** for a clip, for several, or for everything a speaker has kept: right-click a take, a selection or the
+  speaker list, or use the gear menu. Those clips are no longer sent to Voice Lab, exported, copied or dragged out. The list shows
+  them as **No permission**, and can show only them. For a speaker it also covers kept clips the list could not load. The day is
+  noted in each clip's details. Voices, datasets and copies already made are not reached.
+
+### Changed
+
+- **The two optional 18+ boxes are beside the permission box,** on the Keep card. They were at the end of the Clip page, where the
+  usual window cut the second one off and a German window showed neither. In a small window the card lists two things to do and
+  folds the rest away, so that it is no longer squeezed.
+
+### Fixed
+
+- **Taking a permission back on a kept clip lasts.** Unticking the permission box, or one of the two 18+ boxes, changed only the
+  window: the box was ticked again after a restart, and the clip still went to Voice Lab, manifests and datasets with the old
+  statement. Now the clip's details on disk say so at once. A clip without the permission is not sent or exported until you tick
+  the box and update it. Copies already sent or saved are not changed.
+- **The two 18+ statements come off when the origin or allowed use changes** also when they were ticked before the permission
+  box. They stayed on, and could be kept with another person's origin.
+- **A take that is not kept leaves its ticks behind when it moves to another speaker.** It arrived with the permission and the 18+
+  statements given for the first person's voice, and could be kept without a new tick.
+- **Keeping several takes at once** takes the 18+ statements off a take whose origin or allowed use it fills in, and off a take
+  it could not keep, and says how many lost them.
+- The README's check of a download works for every version. It named the 1.0.1 installer.
+
 ## [1.1.0] - 2026-12-08
 
 ### Added

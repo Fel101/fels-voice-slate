@@ -9,9 +9,10 @@ from string import Formatter
 import pytest
 
 pytest.importorskip('PySide6')
+from PySide6.QtWidgets import QScrollArea  # noqa: E402
 
 import ui_helpers  # noqa: E402
-from helpers import fill, record  # noqa: E402
+from helpers import fill, record, settle  # noqa: E402
 from recorder import i18n, settings  # noqa: E402
 from recorder.ui import dialogs as dialog_mod  # noqa: E402
 from recorder.ui.main_window import MainWindow  # noqa: E402
@@ -418,6 +419,39 @@ def test_the_check_tab_and_the_keep_card_say_nothing_in_english(qapp, make_sessi
     assert any(text.startswith('Speech is at') for text in english) and any('draft' in text for text in english)
     left = sorted(text for text in english & theirs if any(word not in SAME for word in WORD.findall(text)))
     assert left == []
+
+
+@pytest.mark.parametrize('code', i18n.LANGUAGES)
+@pytest.mark.parametrize('size', [(1440, 900), (1100, 600)])
+def test_the_optional_statements_are_in_view_beside_the_permission(qapp, session, dialogs, speak, code, size):
+    """They were at the end of the Clip page: at the usual size the second was cut in half, and in German both were out of
+    sight. The transcript above the card must stay usable, and no word of them be cut."""
+    speak(code)
+    take = record(session, 12.0)
+    window = MainWindow(session=session, dialogs=dialogs)
+    window.timer.stop()
+    window.resize(*size)
+    window.show()
+    window.flush()
+    window._request_analysis()                      # the lines are those of a measured take: more than while it is measured
+    settle(session)
+    window.flush()
+    ui_helpers.pump(qapp, 6)
+    ready = window.inspector.ready
+    assert not any(step.detail == 'measuring...' for step in session.workspace.readiness(window._derived()).steps)
+    for box in (ready.consent, *ready.statements.values()):
+        assert box.isVisible() and ready.rect().contains(box.geometry()), box.text()
+        assert window.rect().contains(box.mapTo(window, box.rect().bottomRight()))
+        assert box.width() >= box.sizeHint().width(), box.text()
+        assert not any(area.isAncestorOf(box) for area in window.findChildren(QScrollArea))
+    assert all(box.geometry().bottom() < ready.keep.geometry().top() for box in ready.statements.values())
+    assert ready.height() >= ready.layout().heightForWidth(ready.width()) - 1, 'the card is squeezed'
+    fill(session)
+    window.flush()
+    ui_helpers.pump(qapp, 6)
+    assert take is session.current and window.inspector.pages.height() >= (300 if size[1] == 900 else 100)
+    window.close()
+    ui_helpers.pump(qapp)
 
 
 @pytest.mark.parametrize('code', i18n.LANGUAGES)

@@ -4,7 +4,7 @@ A take has its original on disk from the moment it was made, but its cuts, its P
 live in memory until Keep. This part writes them to an autosave file beside the original (store.py says what the file
 holds) shortly after each change, and again when another take is opened and when the program closes. The take comes back
 with that work when the program starts again. That goes for a kept take changed since, too, whose label is written
-straight into its sidecar.
+straight into its sidecar, as is a statement taken back when the sidecar was in use at that moment.
 
 A change is written once the take has been still for a moment, or after a few seconds of steady changes such as typing,
 so a burst of edits is one write.

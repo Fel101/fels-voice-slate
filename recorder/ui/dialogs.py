@@ -271,7 +271,23 @@ class SettingsDialog(QDialog):
         self.tail.setToolTip('How long recording goes on after Stop, so the end of the last word is not cut off')
         self.tail.setAccessibleName('Stop tail')
         self.tail.setFixedWidth(110)
-        form.addRow('Stop tail', self.tail)
+
+        self.roll = QDoubleSpinBox()
+        self.roll.setRange(*settings.ROLL_RANGE)
+        self.roll.setSingleStep(0.5)
+        self.roll.setDecimals(1)
+        self.roll.setSuffix(' s')
+        self.roll.setValue(settings.roll_seconds(values))
+        self.roll.setToolTip('How much of the take Record from here plays before the recording takes over')
+        self.roll.setAccessibleName('Seconds played before Record from here takes over')
+        self.roll.setFixedWidth(110)
+        recording = hbox(spacing=8)
+        recording.addWidget(self.tail)
+        recording.addSpacing(12)
+        recording.addWidget(label('Record from here plays first', 'muted'))
+        recording.addWidget(self.roll)
+        recording.addStretch(1)
+        form.addRow('Stop tail', recording)
 
         look = QWidget()
         look_layout = hbox(look, spacing=8)
@@ -463,6 +479,7 @@ class SettingsDialog(QDialog):
     def values(self):
         """The settings as typed. An empty optional text removes that setting."""
         return {'root': self.root.text() or None, 'tail_seconds': round(self.tail.value(), 2),
+                'roll_seconds': round(self.roll.value(), 1),
                 'global_hotkey': self.hotkey.isChecked(), 'output_device': self.output.currentData(),
                 'all_interfaces': self.every.isChecked(),
                 'theme': self.theme.currentData(), 'text_scale': self.text_scale.currentData(),
@@ -924,7 +941,7 @@ class AboutDialog(QDialog):
 
 
 SHORTCUT_GROUPS = (
-    ('Record and listen', ('record', 'arm', 'play', 'loop', 'ab', 'escape', 'again', 'hands_free')),
+    ('Record and listen', ('record', 'punch', 'arm', 'play', 'loop', 'ab', 'escape', 'again', 'hands_free')),
     ('Edit', ('undo', 'redo', 'cut', 'trim', 'silence', 'select_all', 'set_in', 'set_out', 'marker', 'prev_marker',
               'next_marker')),
     ('Check and repair', ('auto_analyze', 'auto_fix')),
@@ -955,10 +972,10 @@ class ShortcutsDialog(QDialog):
         self.setWindowTitle('Keyboard shortcuts')
         layout = vbox(self, (26, 14, 26, 18), 10)
         def keys(name):
-            """The record key can be changed, and the key of Read the line again moves out of its way, so the window is
-            asked what they are."""
+            """The record key can be changed, and the keys of Read the line again and Record from here move out of its way,
+            so the window is asked what they are."""
             actions = getattr(parent, 'actions', None)
-            moves = name in ('record', 'again') and actions
+            moves = name in ('record', 'again', 'punch') and actions
             return actions[name].shortcut().toString() if moves else shortcut_text(SPEC[name][2])
 
         sections = [(tr(title), [(tr(SPEC[name][0]).rstrip('.'), keys(name)) for name in names])

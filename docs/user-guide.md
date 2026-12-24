@@ -34,9 +34,9 @@ To keep the program on the taskbar, pin the desktop icon (right-click it) rather
 | Area | What it holds |
 |---|---|
 | **Top bar** | Record (`F9`), Play (`Space`), Stop, Loop (`L`); the clock; the source (Microphone or System audio), the device, and which input of it when it has several; the Arm button; the level meter; and the gear menu with Settings, Import, the speaker's commands, Move take to speaker, Save a copy, Export manifest, Export dataset, Split at pauses, the commands for several takes, Load script, Open output folder and more. |
-| **Left** | The speaker, what new takes are for, a box that filters the takes, and that speaker's takes. Each take shows a small waveform, its label (or its number and length, until you name it), when it was made, and a status: *Recording*, *In review* (the take that is open), *Kept*, *Changed* (kept, with changes the kept clip does not have yet), *Not kept*, or *Not saved* (the original could not be written yet). Hover over a take to see its length, when and from where it was made, and the start of its transcript. Right-click a take for its menu. See [Naming and finding takes](#naming-and-finding-takes), [Moving a take](#moving-a-take-to-another-speaker), and [Sharing your clips](#sharing-your-clips) for dragging a kept clip out of the window. |
+| **Left** | The speaker, what new takes are for, a box that filters the takes, and that speaker's takes. Each take shows a small waveform, its label (or its number and length, until you name it), when it was made, and a status: *Recording*, *In review* (the take that is open), *Kept*, *Changed* (kept, with changes the kept clip does not have yet), *No permission* (kept, but the permission was taken back), *Not kept*, or *Not saved* (the original could not be written yet). Hover over a take to see its length, when and from where it was made, and the start of its transcript. Right-click a take for its menu. See [Naming and finding takes](#naming-and-finding-takes), [Moving a take](#moving-a-take-to-another-speaker), and [Sharing your clips](#sharing-your-clips) for dragging a kept clip out of the window. |
 | **Middle** | The editor: tools, the waveform, a spectrogram, an overview strip, the words of the take when it has a draft transcript, and a line with In, Out, Length, Playhead and Zoom. While recording it shows the live waveform and a take-length guide instead. |
-| **Right** | Four tabs, **Clip**, **Process**, **Check** and **Script**, and under them the **Ready to keep?** card with the permission box, Keep, Re-record, Discard and Open folder. |
+| **Right** | Four tabs, **Clip**, **Process**, **Check** and **Script**, and under them the **Ready to keep?** card with the permission box, the two optional 18+ boxes, Keep, Re-record, Discard and Open folder. |
 | **Bottom** | A status line, and the state of the optional extras (FFmpeg and draft transcripts). |
 
 When nothing is open, the middle of the window offers **Record** and **Import a recording**:
@@ -119,10 +119,43 @@ once when you close it.
 
 The same goes for a clip you have already kept and then change: your changes are saved, and the take shows *Changed*, until
 **Update kept clip** writes them. The kept WAV and its sidecar stay as they were until then. To drop the changes instead,
-right-click the take and choose **Go back to the kept clip...**. A new label is the exception: it goes straight into the
-sidecar.
+right-click the take and choose **Go back to the kept clip...**. There are two exceptions, which go straight into the
+sidecar: a new label, and [a permission you take back](#taking-a-permission-back).
 
 Use **Re-record** to throw a take away (it goes to the Recycle Bin) and start another straight away.
+
+### Record from here
+
+When one sentence goes wrong in a long reading, you do not have to read it all again. This is what narrators call *punch and
+roll*:
+
+1. Put the playhead just before the mistake, in the pause before the sentence.
+2. Press `Ctrl+P`, or choose **Record from here** in the toolbar or by right-clicking the waveform.
+3. Listen. The three seconds before the playhead are played, while a countdown shows when the recording takes over.
+4. When the sound stops, read on from there, to the end or as far as you like. Then press **Stop**.
+
+![Record from here, counting down while the seconds before the playhead are played](images/punch.png)
+
+**Wear headphones.** Through speakers the microphone hears the take being played, and the end of it can be in the new recording.
+
+What you get is a new take: the old one up to that point, then what you just read. **The take before it stays in the list
+exactly as it was**, kept or not. Discard it when you have what you want.
+
+- **The join** is a cut like any other. The new take opens with the playhead two seconds before it, so **Play** lets you hear it,
+  and **Check joins** plays it on its own.
+- **If your first word was cut off**, because you came in early, it is not lost. The second before the recording took over is
+  still there, under the cut. Right-click the join, choose **Remove: The join at ...**, and cut that second yourself where you
+  want it.
+- **Your cuts and other edits** before the playhead come along, and so do the Process settings, the text, the notes, the script
+  line and the markers. The transcript is to be read again before you can keep the clip, and the permission box and the 18+
+  boxes are to be ticked again: they are statements about a clip you have heard.
+- **To leave it as it was**, press **Stop**, the record key or `Esc` before the recording takes over. Nothing is saved then.
+- **The seconds played first** are a [setting](#settings), 1 to 10.
+
+It moves the playhead to the quietest moment close by, so that the join does not fall inside a word. It needs the
+**Microphone** source, and a microphone that records at the same sample rate as the take. A take can be recorded on from its
+end, too. The whole of it can be as long as a recording for its purpose can be. If the program crashes in the middle, what you
+had read comes back as a take of its own, and the earlier take is still there to go on from.
 
 ### Checking the room and the level
 
@@ -288,7 +321,8 @@ any list. If it was the open take, the next one in the old list opens in its pla
 
 - **A take that is not kept** moves with its original recording, its edits and its text, and you carry on editing it. If
   it still has the origin and allowed use that were remembered for the old speaker, it takes the new speaker's instead;
-  texts you wrote yourself stay as they are.
+  texts you wrote yourself stay as they are. The permission box and the two 18+ boxes come off, because you ticked them for
+  the other person's voice.
 - **A kept clip** asks first, because its permission was about one person's voice. It moves exactly as it was kept: the
   permission, origin and allowed use are not changed, and its sidecar gets a `moves` entry saying which speaker it came
   from and when, so the history stays with the clip. If the other speaker has a clip with the same file name already, a
@@ -320,7 +354,8 @@ The two lists under the box choose the order of the takes and which of them to s
 - **Newest first** (as the program starts), **Oldest first**, or **Script order**: the takes of each script line together,
   in the order of the script and in the order they were read, then the takes of no line, newest first.
 - **All takes**, **Not kept**, **Kept**, **Changed** (kept clips with changes that **Update kept clip** has not written
-  yet), or, while a script is loaded, **Current line**: the takes of the line shown above the waveform.
+  yet), **Withdrawn** (kept clips whose [permission was taken back](#taking-a-permission-back)), or, while a script is loaded,
+  **Current line**: the takes of the line shown above the waveform.
 
 The filter box works inside what these show.
 
@@ -333,9 +368,9 @@ the gear menu, to:
 - **Keep them.** A dialog shows what the takes say about their origin and allowed use, how many say each thing, and a box that
   starts empty. **Keep stays off until you tick it**, every time: this is your statement that you have the right to use this voice
   for each of them, made once, for what is in front of you. Takes that say nothing about their origin or allowed use need words
-  typed there, which go on those takes only. Each kept clip records your statement, the time, and how many takes it covered
-  (`consent_batch`). A take that cannot be kept (too short, no transcript, a transcript that needs checking after cuts) is left
-  out and named, and the statement does not stay on it.
+  typed there, which go on those takes only, and take off an 18+ box ticked on them before. Each kept clip records your
+  statement, the time, and how many takes it covered (`consent_batch`). A take that cannot be kept (too short, no transcript, a
+  transcript that needs checking after cuts) is left out and named, and the statement does not stay on it.
   ![Keeping several takes](images/keepmany.png)
 
 - **Discard them.** They go to the Recycle Bin after one question. If the Recycle Bin cannot take them, the job stops: this never
@@ -366,6 +401,7 @@ nothing is permanent until you Keep, and even then the original stays.
 
 | Tool | What it does |
 |---|---|
+| **Record from here** (`Ctrl+P`) | Plays the seconds before the playhead and records on from there, as a new take. See [Record from here](#record-from-here). |
 | **Cut** (`Delete`) | Removes the selection. The two sides are joined with a short crossfade, and the cut point moves to the nearest zero crossing so it does not click. |
 | **Trim to selection** (`Ctrl+T`) | Keeps only the selection. |
 | **Silence** (`Ctrl+L`) | Replaces the selection with silence and keeps its length. |
@@ -537,11 +573,13 @@ The **Ready to keep?** card lists what is still needed, with a count of the prob
   draft is a guess: listen and correct it;
 - the **origin** (where the recording came from) is entered;
 - the **allowed use** (what the voice may be used for) is entered;
-- you ticked **the permission box**, right above the Keep button: you have the right to use this voice for the allowed use
+- you ticked **the permission box**, above the Keep button: you have the right to use this voice for the allowed use
   stated, because it is your own voice or the speaker has given permission. The tick is a statement about what is written
   there, so changing the origin or the allowed use clears it, on a kept clip as well, and it has to be given again;
 - the transcript still matches the words after any cuts;
 - if the speaker has a [signed release](#a-speakers-signed-release) on record, it has not run out.
+
+In a small window the card lists two things to do and folds the rest into a line: **Show** opens it.
 
 Press **Keep clip** (`Ctrl+S`). If something is missing, a message lists it and nothing is written. Otherwise Voice
 Slate writes the mono WAV, in the format of the take's [purpose](#what-a-take-is-for), and the sidecar JSON next to the
@@ -556,6 +594,39 @@ edited), when you ticked the permission box, the label if the take has one, and 
 **Discard** moves the take's files (the original, the export and the sidecar, and the autosave file if there is one) to
 the Recycle Bin, after asking, so you can restore them from there. If the Recycle Bin cannot take them (a network folder,
 say), the program says so and offers to delete them permanently instead; it never does that without asking.
+
+### The two optional 18+ boxes
+
+Below the permission box are two more, for adult (18+) content. Most clips do not need them, and a clip can be kept without:
+
+- **The speaker agrees:** the speaker agrees to this voice being used for adult (18+) content.
+- **They are 18 or older:** the speaker confirms that they are.
+
+An app with 18+ content uses a voice made from the clip only when **both** are ticked. Like the permission box, they start empty,
+are never remembered, and come off when you change the origin or the allowed use, or take the permission off. Each one ticked is
+written in the clip's sidecar and goes with the clip to Voice Lab. Hover over a box to read the whole statement, and see
+[Responsible use](responsible-use.md#adult-18-content) before you tick either.
+
+### Taking a permission back
+
+If a speaker changes their mind, withdraw their permission:
+
+- **For everything they have kept:** choose their name, then **Withdraw this speaker's permission...** in the gear menu, or
+  right-click the speaker list. This also covers kept clips that could not be loaded into the list.
+- **For one clip or several:** right-click the take, or the takes you selected, and choose **Withdraw permission...**.
+- **For the clip that is open:** untick **the permission box**, or only one of the two optional 18+ boxes below it.
+
+None of these waits for **Update kept clip**: the clip's sidecar says so at once, with the day it was withdrawn, and it stays that
+way after a restart. The two 18+ boxes go with the permission. A take that is not kept loses its ticks.
+
+- **Without the permission,** the clip shows **No permission** in the list. It is not sent to Voice Lab, is left out of manifests
+  and datasets, and cannot be saved as a copy or dragged out. It no longer counts in the totals, and a script line whose only
+  clip it was needs another. **Withdrawn** in the box above the list shows only these clips. To use a clip again, tick its box and press
+  **Update kept clip**.
+- **Without an 18+ statement,** the clip can still be used, and what you send from then on no longer has that statement.
+
+It cannot reach what has already left the program: a voice made in Voice Lab, a dataset, a saved copy or a backup. Remove
+those yourself. To delete the recordings as well, use **Discard**, or **Delete speaker...** for all of them.
 
 ## Sharing your clips
 
@@ -717,6 +788,7 @@ Open them with the gear at the top right, or `Ctrl+,`.
 |---|---|
 | **Output folder** | Where speakers, originals and kept clips are stored. By default `C:\Users\<you>\Recordings\voice-clips`. A copy from before 0.5 goes on using the `voice-clips` folder in its program folder if it has recordings in it. Choose another folder and, if the old one has recordings and the new one is empty, it offers to move them: each file is copied and checked, and the old ones go only when all of them have arrived. Keep it out of synced folders unless you want a cloud copy of the recordings. |
 | **Stop tail** | How long recording carries on after you press Stop, 0 to 1 second. |
+| **Record from here plays first** | How much of the take is played before [Record from here](#record-from-here) takes over, 1 to 10 seconds. |
 | **Look** | The theme (dark, light, high contrast, or as in Windows), the size of the whole window from 100% to 200%, and the language. They are used the next time the program starts. Without a size chosen it follows Windows' own *Text size* setting, and without a language it follows Windows, if there is a translation. |
 | **Playback device** | Where takes are played. Windows' default, unless you choose one. Any take plays on any device in the list: one that will not take the take's own sample rate gets it converted. A device that is not connected stays in the list, and playback goes to the default until it is back. If the device chosen will not play at all, the take plays through Windows' default and the status line says so. |
 | **Devices** | Each microphone and output is listed once, by its full name. **List every Windows audio interface** shows each of them once for each way Windows offers it (MME, DirectSound, WASAPI and WDM-KS), with the interface after the name, for the rare computer where a device is missing otherwise. A device chosen before 0.7 is found again in either list. |
@@ -790,6 +862,10 @@ it yet. Choose **More info**, then **Run anyway**. If you would rather not, a co
 **The status line says "Could not list devices: cannot load library ... error 0xce".** The program's folder is too deep.
 Windows limits a file's full path to 260 characters, and the audio library sits about 80 characters inside the folder.
 Move the whole folder somewhere short, such as `C:\VoiceSlate`, delete its `.venv` folder, and run `setup.bat` again.
+
+**Record from here leaves a pause at the join.** The program goes by what the sound driver says about its own delay. Some
+drivers, and most Bluetooth headphones, say less than the truth, and then there is a pause before your first word. Nothing is
+cut off. Select the pause and cut it, or use headphones with a cable.
 
 **My microphone is not listed, or the meter does not move.** In Windows, open *Settings > Privacy & security >
 Microphone* and make sure access is on, including *Let desktop apps access your microphone*. Then choose **Refresh
