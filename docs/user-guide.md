@@ -119,8 +119,8 @@ once when you close it.
 
 The same goes for a clip you have already kept and then change: your changes are saved, and the take shows *Changed*, until
 **Update kept clip** writes them. The kept WAV and its sidecar stay as they were until then. To drop the changes instead,
-right-click the take and choose **Go back to the kept clip...**. A new label is the exception: it goes straight into the
-sidecar.
+right-click the take and choose **Go back to the kept clip...**. There are two exceptions, which go straight into the
+sidecar: a new label, and [a permission you take back](#taking-a-permission-back).
 
 Use **Re-record** to throw a take away (it goes to the Recycle Bin) and start another straight away.
 
@@ -288,7 +288,8 @@ any list. If it was the open take, the next one in the old list opens in its pla
 
 - **A take that is not kept** moves with its original recording, its edits and its text, and you carry on editing it. If
   it still has the origin and allowed use that were remembered for the old speaker, it takes the new speaker's instead;
-  texts you wrote yourself stay as they are.
+  texts you wrote yourself stay as they are. The permission box and the two 18+ boxes come off, because you ticked them for
+  the other person's voice.
 - **A kept clip** asks first, because its permission was about one person's voice. It moves exactly as it was kept: the
   permission, origin and allowed use are not changed, and its sidecar gets a `moves` entry saying which speaker it came
   from and when, so the history stays with the clip. If the other speaker has a clip with the same file name already, a
@@ -333,9 +334,9 @@ the gear menu, to:
 - **Keep them.** A dialog shows what the takes say about their origin and allowed use, how many say each thing, and a box that
   starts empty. **Keep stays off until you tick it**, every time: this is your statement that you have the right to use this voice
   for each of them, made once, for what is in front of you. Takes that say nothing about their origin or allowed use need words
-  typed there, which go on those takes only. Each kept clip records your statement, the time, and how many takes it covered
-  (`consent_batch`). A take that cannot be kept (too short, no transcript, a transcript that needs checking after cuts) is left
-  out and named, and the statement does not stay on it.
+  typed there, which go on those takes only, and take off an 18+ box ticked on them before. Each kept clip records your
+  statement, the time, and how many takes it covered (`consent_batch`). A take that cannot be kept (too short, no transcript, a
+  transcript that needs checking after cuts) is left out and named, and the statement does not stay on it.
   ![Keeping several takes](images/keepmany.png)
 
 - **Discard them.** They go to the Recycle Bin after one question. If the Recycle Bin cannot take them, the job stops: this never
@@ -539,7 +540,8 @@ The **Ready to keep?** card lists what is still needed, with a count of the prob
 - the **allowed use** (what the voice may be used for) is entered;
 - you ticked **the permission box**, right above the Keep button: you have the right to use this voice for the allowed use
   stated, because it is your own voice or the speaker has given permission. The tick is a statement about what is written
-  there, so changing the origin or the allowed use clears it, on a kept clip as well, and it has to be given again;
+  there, so changing the origin or the allowed use clears it, on a kept clip as well, and it has to be given again. The same
+  goes for the two optional 18+ boxes on the **Clip** tab;
 - the transcript still matches the words after any cuts;
 - if the speaker has a [signed release](#a-speakers-signed-release) on record, it has not run out.
 
@@ -556,6 +558,20 @@ edited), when you ticked the permission box, the label if the take has one, and 
 **Discard** moves the take's files (the original, the export and the sidecar, and the autosave file if there is one) to
 the Recycle Bin, after asking, so you can restore them from there. If the Recycle Bin cannot take them (a network folder,
 say), the program says so and offers to delete them permanently instead; it never does that without asking.
+
+### Taking a permission back
+
+If a speaker changes their mind, open the kept clip and untick **the permission box**, or one of the two optional 18+ boxes on
+the **Clip** tab. That does not wait for **Update kept clip**: the clip's sidecar says so at once, and it stays that way after a
+restart. The two 18+ boxes go with the permission.
+
+- **Without the permission,** the clip is no longer sent to Voice Lab and is left out of manifests and datasets. The WAV itself is
+  not changed, so do not drag it out or save a copy of it either. To use the clip again, tick the box and press **Update kept
+  clip**.
+- **Without an 18+ statement,** the clip can still be used, and what you send from then on no longer has that statement.
+
+It cannot reach what has already left the program: a voice made in Voice Lab, a dataset, a saved copy or a backup. Remove
+those yourself. To delete the recordings as well, use **Discard**, or **Delete speaker...** for all of them.
 
 ## Sharing your clips
 

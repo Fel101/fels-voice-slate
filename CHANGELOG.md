@@ -5,6 +5,19 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Taking a permission back on a kept clip lasts.** Unticking the permission box, or one of the two 18+ boxes, changed only the
+  window: the box was ticked again after a restart, and the clip still went to Voice Lab, manifests and datasets with the old
+  statement. Now the clip's details on disk say so at once. A clip without the permission is not sent or exported until you tick
+  the box and update it. Copies already sent or saved are not changed.
+- **The two 18+ statements come off when the origin or allowed use changes** also when they were ticked before the permission
+  box. They stayed on, and could be kept with another person's origin.
+- **A take that is not kept leaves its ticks behind when it moves to another speaker.** It arrived with the permission and the 18+
+  statements given for the first person's voice, and could be kept without a new tick.
+- **Keeping several takes at once** takes the 18+ statements off a take whose origin or allowed use it fills in, and off a take
+  it could not keep, and says how many lost them.
+
 ## [1.1.0] - 2026-12-08
 
 ### Added
