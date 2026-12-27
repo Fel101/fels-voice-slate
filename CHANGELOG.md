@@ -5,6 +5,18 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-27
+
+### Added
+
+- **A package for the Microsoft Store,** in which Windows installs, updates and removes the program. It brings the speech recognizer
+  with it, so draft transcripts only download a speech model. The installer from GitHub works as before.
+
+### Fixed
+
+- **The Script tab no longer squeezes the Keep card.** In windows about 800 to 900 high, and in the smallest, the lines under
+  **Ready to keep?** were cut off and ran into each other while that tab was open. Its list now gives way first.
+
 ## [1.2.0] - 2026-12-24
 
 **Not tried yet on real devices:** Record from here has been tested with a simulated sound card, not with a real microphone and

@@ -9,10 +9,10 @@ from string import Formatter
 import pytest
 
 pytest.importorskip('PySide6')
-from PySide6.QtWidgets import QScrollArea  # noqa: E402
+from PySide6.QtWidgets import QLabel, QScrollArea  # noqa: E402
 
 import ui_helpers  # noqa: E402
-from helpers import fill, record, settle  # noqa: E402
+from helpers import fill, record, settle, speech  # noqa: E402
 from recorder import i18n, settings  # noqa: E402
 from recorder.ui import dialogs as dialog_mod  # noqa: E402
 from recorder.ui.main_window import MainWindow  # noqa: E402
@@ -126,7 +126,7 @@ def test_windows_own_file_pickers_stay_unless_another_language_is_chosen(monkeyp
 @pytest.mark.parametrize('code', LANGUAGES)
 def test_qt_file_picker_follows_the_selected_language(qapp, speak, code):
     from PySide6.QtCore import QLocale
-    from PySide6.QtWidgets import QFileDialog, QLabel, QDialogButtonBox
+    from PySide6.QtWidgets import QFileDialog, QDialogButtonBox
 
     speak(code)
     previous = QLocale()
@@ -357,7 +357,7 @@ def test_each_tab_fits_its_panel_in_each_language(qapp, session, dialogs, speak,
     window.flush()
     session.jobs.drain()
     window.flush()
-    for tab in range(3):
+    for tab in range(len(window.inspector.TABS)):
         window.inspector.show_tab(tab)
         ui_helpers.pump(qapp)
         scroll = window.inspector.pages.currentWidget()
@@ -450,6 +450,40 @@ def test_the_optional_statements_are_in_view_beside_the_permission(qapp, session
     window.flush()
     ui_helpers.pump(qapp, 6)
     assert take is session.current and window.inspector.pages.height() >= (300 if size[1] == 900 else 100)
+    window.close()
+    ui_helpers.pump(qapp)
+
+
+@pytest.mark.parametrize('code', i18n.LANGUAGES)
+def test_no_tab_takes_the_room_of_the_keep_card(qapp, session, dialogs, speak, code):
+    """The list on the Script tab took height from the card below it, so in windows about 800 to 900 high, and in the smallest,
+    the lines of the card were cut top and bottom and ran into each other."""
+    speak(code)
+    session.script.load_text('The harbour lights came on at dusk.\nNobody on the quay said a word.')
+    take = record(session, 14.0, samples=speech(14.0, amp=0.03))        # quiet, so that the card has advice to list as well
+    session.drafts.receive(take, 'The harbour lights came on at dusk.', None)
+    window = MainWindow(session=session, dialogs=dialogs)
+    window.timer.stop()
+    window.show()
+    window.flush()
+    window._request_analysis()
+    settle(session)
+    window.flush()
+    inspector = window.inspector
+    assert len(session.workspace.readiness(window._derived()).advice) >= 2
+    squeezed, list_heights = [], []
+    for height in range(600, 961, 40):
+        window.resize(1440, height)
+        for tab, name in enumerate(inspector.TABS):
+            inspector.show_tab(tab)
+            ui_helpers.pump(qapp, 4)
+            words = [item for item in inspector.ready.findChildren(QLabel) if item.isVisible() and item.wordWrap()]
+            assert words
+            squeezed += [(height, name, item.text()) for item in words if item.height() < item.heightForWidth(item.width())]
+        assert inspector.script.lines.isVisible()
+        list_heights.append(inspector.script.lines.height())
+    assert squeezed == []
+    assert min(list_heights) >= 96                      # and the lines of the script can still be read and chosen
     window.close()
     ui_helpers.pump(qapp)
 
