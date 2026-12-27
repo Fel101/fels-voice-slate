@@ -95,6 +95,9 @@ the speech recognizer in it and packs it as an `.msix` in `build-store/`. The pr
 says how to try the package on your own computer. The `package` fixture in `tests/test_store_app.py` makes the program believe it
 is one.
 
+The pictures of its Store page are drawn in each language the package speaks, with sentences in that language:
+`python tools/shoot.py --out <folder> --size 1440x960 --scale 1.5 --language de --only record edit analyze reading punch delivery`.
+
 **Making a release.** Only the release workflow (`.github/workflows/release.yml`) puts files on a release, because only what it
 built from the tag is attested.
 

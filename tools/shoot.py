@@ -29,12 +29,57 @@ RUN = ('countin', 'runlisten', 'runheard')
 # drawn only when asked for with --only, to look at a state the documents do not show
 CHECKS = ['unreachable', 'runlisten', 'runheard', 'roomspeak', 'delivery', 'markers', 'punchrecord', 'punched']
 PUNCH = ('punch', 'punchrecord', 'punched')
-SAMPLE = ('The morning ferry left the harbour just as the fog began to lift from the water, and the gulls followed '
-          'it out past the lighthouse.')
-SCRIPT = ('The morning ferry left the harbour just as the fog began to lift.\n'
-          'A few gulls followed it out past the lighthouse.\n'
-          'By noon the water was calm and the sky was clear.\n'
-          'Nobody on the quay said a word until it was gone.')
+# What is typed, read and heard in the pictures, in the language of the window. 'heard' is the first line of the script as the
+# recognizer heard it, with two places that differ, 'marked' the word of it that is selected, and 'misread' the second line with
+# one word that differs.
+WORDS = {
+    'en': {'voice': 'My voice', 'microphone': 'Microphone', 'headset': 'Headset Microphone', 'speakers': 'Speakers',
+           'origin': 'Recorded by me, in my room, microphone only', 'use': 'Personal voice projects',
+           'sample': 'The morning ferry left the harbour just as the fog began to lift from the water, and the gulls followed '
+                     'it out past the lighthouse.',
+           'script': 'The morning ferry left the harbour just as the fog began to lift.\n'
+                     'A few gulls followed it out past the lighthouse.\n'
+                     'By noon the water was calm and the sky was clear.\n'
+                     'Nobody on the quay said a word until it was gone.',
+           'heard': 'The morning ferry left the harbour as the fog started to lift.', 'marked': 5,
+           'misread': 'A few gulls followed it out past the light.'},
+    'de': {'voice': 'Meine Stimme', 'microphone': 'Mikrofon', 'headset': 'Headset-Mikrofon', 'speakers': 'Lautsprecher',
+           'origin': 'Von mir aufgenommen, nur mit Mikrofon', 'use': 'Eigene Sprachprojekte',
+           'sample': 'Die Morgenfähre verließ den Hafen, gerade als sich der Nebel vom Wasser hob, und die Möwen folgten ihr '
+                     'bis hinter den Leuchtturm.',
+           'script': 'Die Morgenfähre verließ den Hafen, gerade als sich der Nebel hob.\n'
+                     'Ein paar Möwen folgten ihr bis hinter den Leuchtturm.\n'
+                     'Gegen Mittag war das Wasser ruhig und der Himmel klar.\n'
+                     'Niemand am Kai sagte ein Wort, bis sie verschwunden war.',
+           'heard': 'Die Morgenfähre verließ den Hafen, als sich der Nebel lichtete.', 'marked': 4,
+           'misread': 'Ein paar Möwen folgten ihr bis hinter den Turm.'},
+    'es': {'voice': 'Mi voz', 'microphone': 'Micrófono', 'headset': 'Micrófono de los auriculares', 'speakers': 'Altavoces',
+           'origin': 'Grabado por mí en mi cuarto, solo con micrófono', 'use': 'Proyectos de voz personales',
+           'sample': 'El ferri de la mañana salió del puerto justo cuando la niebla empezaba a levantarse del agua, y las '
+                     'gaviotas lo siguieron más allá del faro.',
+           'script': 'El ferri de la mañana salió del puerto justo cuando la niebla empezaba a levantarse.\n'
+                     'Unas gaviotas lo siguieron más allá del faro.\n'
+                     'A mediodía el agua estaba en calma y el cielo despejado.\n'
+                     'Nadie en el muelle dijo una palabra hasta que desapareció.',
+           'heard': 'El ferri de la mañana salió del puerto cuando la niebla comenzaba a levantarse.', 'marked': 7,
+           'misread': 'Unas gaviotas lo siguieron más allá del puerto.'},
+    'fr': {'voice': 'Ma voix', 'microphone': 'Microphone', 'headset': 'Micro du casque', 'speakers': 'Haut-parleurs',
+           'origin': 'Enregistré par moi, dans ma chambre, au micro seul', 'use': 'Projets vocaux personnels',
+           'sample': "Le ferry du matin a quitté le port juste au moment où la brume se levait sur l'eau, et les mouettes l'ont "
+                     'suivi au-delà du phare.',
+           'script': 'Le ferry du matin a quitté le port juste au moment où la brume se levait.\n'
+                     "Quelques mouettes l'ont suivi au-delà du phare.\n"
+                     "À midi, l'eau était calme et le ciel dégagé.\n"
+                     "Sur le quai, personne n'a dit un mot avant qu'il ne disparaisse.",
+           'heard': 'Le ferry du matin a quitté le port au moment où la brume se dissipait.', 'marked': 7,
+           'misread': "Quelques mouettes l'ont suivi au-delà du port."}}
+
+
+spoken = WORDS['en']                        # main() sets it to those of the window's language
+
+
+def phrase(what):
+    return spoken[what]
 
 
 def parse():
@@ -61,10 +106,10 @@ def build_session(work, root=None):
     from recorder.store import Library
     import synthetic
 
-    capture.list_microphones = lambda every=False: [(1, 'Microphone (Studio USB Microphone)'),
-                                                    (2, 'Headset Microphone (Realtek(R) Audio)')]
+    capture.list_microphones = lambda every=False: [(1, f'{phrase("microphone")} (Studio USB Mic)'),
+                                                    (2, f'{phrase("headset")} (Realtek(R) Audio)')]
     capture.default_microphone = lambda: 1
-    capture.list_loopbacks = lambda: [(9, 'Speakers [Loopback]')]
+    capture.list_loopbacks = lambda: [(9, f'{phrase("speakers")} [Loopback]')]
     capture.default_loopback = lambda: 9
     capture.input_channels = lambda device: 1
     settings_file = work / 'settings.json'
@@ -92,15 +137,15 @@ def seed(session, rough=False):
 
     import synthetic
     workspace, rate = session.workspace, synthetic.RATE
-    workspace.add_speaker('My voice')
+    workspace.add_speaker(phrase('voice'))
     x = synthetic.take(14.0)
     older = [('import', np.roll(x, 150000)[:int(13.6 * rate)], True), ('system', np.roll(x, 90000)[:int(9.8 * rate)], False),
              ('mic', np.roll(x, 40000)[:int(11.2 * rate)], True)]
     for source, samples, keep in older:
         workspace.add_take(samples, rate, source, {})
         if keep:
-            workspace.set_meta(transcript=SAMPLE, origin='Recorded by me, in my room, microphone only',
-                               allowed_use='Personal voice projects', consent_confirmed=True)
+            workspace.set_meta(transcript=phrase('sample'), origin=phrase('origin'), allowed_use=phrase('use'),
+                               consent_confirmed=True)
             session.keep()
     workspace.add_take(hurried(rate) if rough else x, rate, 'mic', {})
     return x
@@ -134,8 +179,8 @@ def review_take(app, window):
     """The take being reviewed: a draft transcript, statements entered, permission not yet ticked, one cut."""
     session = window.session
     take = session.current
-    session.drafts.receive(take, SAMPLE, None)
-    session.workspace.set_meta(origin='Recorded by me, in my room, microphone only', allowed_use='Personal voice projects')
+    session.drafts.receive(take, phrase('sample'), None)
+    session.workspace.set_meta(origin=phrase('origin'), allowed_use=phrase('use'))
     session.editor.set_selection(7.30, 7.62)
     session.editor.cut_selection()
     session.workspace.confirm_transcript()
@@ -145,15 +190,16 @@ def review_take(app, window):
     settle(app, session)
     measure(app, window)
     window.editor_panel.view.set(1.0, 11.0)
-    window._show_status('Cut recorded. The master file is unchanged.')
+    from recorder.i18n import tr
+    window._show_status(tr('Cut recorded. The master file is unchanged.'))
     return take
 
 
 def analyze_take(app, window):
     """The hurried take with Auto analyze pressed: the Check tab, opened on what could be better and what Auto fix would do."""
     session = window.session
-    session.drafts.receive(session.current, SAMPLE, None)
-    session.workspace.set_meta(origin='Recorded by me, in my room, microphone only', allowed_use='Personal voice projects')
+    session.drafts.receive(session.current, phrase('sample'), None)
+    session.workspace.set_meta(origin=phrase('origin'), allowed_use=phrase('use'))
     session.workspace.confirm_transcript()
     window.flush()
     settle(app, session)
@@ -175,16 +221,16 @@ def read_a_line(session, heard=None):
     step = take.seconds / len(words)
     session.drafts.receive(take, heard or line, None,
                            words=[(word, round(i * step + 0.1, 3), round((i + 1) * step - 0.1, 3)) for i, word in enumerate(words)])
-    session.workspace.set_meta(origin='Recorded by me, in my room, microphone only', allowed_use='Personal voice projects')
+    session.workspace.set_meta(origin=phrase('origin'), allowed_use=phrase('use'))
     return take
 
 
 def reading_take(app, window):
     """A line read from a script with two places that differ, and the words of the take under the waveform."""
     session = window.session
-    session.script.load_text(SCRIPT)
-    read_a_line(session, 'The morning ferry left the harbour as the fog started to lift.')
-    session.editor.select_words(5, 5)
+    session.script.load_text(phrase('script'))
+    read_a_line(session, phrase('heard'))
+    session.editor.select_words(phrase('marked'), phrase('marked'))
     window.flush()
     settle(app, session)
     measure(app, window)
@@ -197,11 +243,11 @@ def script_take(app, window):
     """The Script tab, part of the way through a script, with a line read twice: once with a word that differs, then as
     written. The list shows the takes in script order, each with its reading check."""
     session = window.session
-    session.script.load_text(SCRIPT)
+    session.script.load_text(phrase('script'))
     read_a_line(session)
     session.workspace.set_meta(consent_confirmed=True)
     session.keep()
-    read_a_line(session, 'A few gulls followed it out past the light.')
+    read_a_line(session, phrase('misread'))
     read_a_line(session)
     window.flush()
     window.library.show_takes(order='script')
@@ -223,7 +269,7 @@ def run_take(app, window, state):
         return made
 
     capture.open_capture = opened
-    session.script.load_text(SCRIPT)
+    session.script.load_text(phrase('script'))
     session.script.step(1)
     session.run.set_options(next_line=True, stop_after_pause=True, pause_seconds=1.5, auto_start=True, count_in=3)
     session.record_pressed()
@@ -307,7 +353,16 @@ def render(window, app, path, size, scale, before=None):
     if before is not None:
         before()
         app.processEvents()
+    show_extras(window)
+    app.processEvents()
     save_picture(window, path, scale)
+
+
+def show_extras(window):
+    """The bottom line with both optional extras set up, whatever this computer has: the takes in the pictures have drafts."""
+    from recorder.i18n import tr
+    window.status_clean.setText(tr('Cleaning: FFmpeg ready'))
+    window.status_drafts.setText(tr('Draft transcripts: ready'))
 
 
 def scroll_to_end(window):
@@ -317,7 +372,9 @@ def scroll_to_end(window):
 
 
 def main():
+    global spoken
     args = parse()
+    spoken = WORDS.get(args.language, WORDS['en'])
     size = tuple(int(v) for v in args.size.lower().split('x'))
     os.environ['QT_SCALE_FACTOR'] = str(args.scale)
     from PySide6.QtWidgets import QApplication
@@ -353,7 +410,7 @@ def main():
                 clean.locate = lambda configured=None: Path(r'C:\Tools\ffmpeg\bin\ffmpeg.exe')   # no real paths in pictures
                 fake = {'root': r'C:\Users\you\Recordings\voice-clips', 'asr_language': 'en', 'tail_seconds': 0.5,
                         'outputs': ['Speakers (Realtek(R) Audio)'], 'output_device': 'Speakers (Realtek(R) Audio)'}
-                said = {'origin': 'Recorded by me, in my room, microphone only', 'allowed_use': 'Personal voice projects'}
+                said = {'origin': phrase('origin'), 'allowed_use': phrase('use')}
                 totals = {'speaker': (48, 1234.5), 'all': (112, 3001.0)}
                 release = {'file': 'signed-release.pdf', 'signed': '2026-09-02', 'expires': '2027-09-02',
                            'notes': 'Covers the narrator of the game, and nothing else.'}
@@ -361,10 +418,10 @@ def main():
                           'about': dialogs.AboutDialog, 'shortcuts': dialogs.ShortcutsDialog,
                           'copy': lambda: dialogs.CopyDialog('Welcome back, take two'),
                           'handoff': dialogs.HandoffSaveDialog,
-                          'manifest': lambda: dialogs.ManifestDialog('My voice', totals),
-                          'dataset': lambda: dialogs.DatasetDialog('My voice', totals),
+                          'manifest': lambda: dialogs.ManifestDialog(phrase('voice'), totals),
+                          'dataset': lambda: dialogs.DatasetDialog(phrase('voice'), totals),
                           'speaker': lambda: dialogs.SpeakerDialog('Sam Rivera', release, True),
-                          'keepmany': lambda: dialogs.KeepManyDialog('My voice', [SimpleNamespace(meta=said)] * 12, said),
+                          'keepmany': lambda: dialogs.KeepManyDialog(phrase('voice'), [SimpleNamespace(meta=said)] * 12, said),
                           'roomcheck': lambda: room_dialog(session, 'done'),
                           'roomspeak': lambda: room_dialog(session, 'speak'),
                           'handsfree': lambda: dialogs.HandsFreeDialog({**run.OPTIONS, 'next_line': True, 'stop_after_pause': True,
@@ -393,7 +450,7 @@ def main():
                 import synthetic
                 from recorder import capture
                 capture.open_capture = lambda source, device, pre_roll, channel=None: synthetic.SyntheticCapture(12.48)
-                session.script.load_text(SCRIPT)
+                session.script.load_text(phrase('script'))
                 session.script.step(2)
                 session.capturing.start()
                 window.flush()
