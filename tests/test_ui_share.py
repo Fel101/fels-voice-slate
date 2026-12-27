@@ -13,7 +13,7 @@ from PySide6.QtGui import QMouseEvent  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from helpers import fill, record  # noqa: E402
-from ui_helpers import row_point  # noqa: E402
+from ui_helpers import gear_menu, names_in, row_point  # noqa: E402
 from recorder import manifest, share  # noqa: E402
 from recorder.ui.actions import SPEC  # noqa: E402
 
@@ -163,12 +163,13 @@ def test_a_kept_card_says_it_can_be_dragged(window, session):
 
 def test_the_new_commands_are_in_the_gear_menu_in_groups(window):
     window.topbar.menu.aboutToShow.emit()
-    names = [a.text() for a in window.topbar.menu.actions()]
-    start = names.index('Move take to speaker...')
-    assert names[start - 1] == '' and names[start:start + 6] == ['Move take to speaker...', 'Save a copy...',
-                                                                 'Save for Voice Lab...', 'Export manifest...',
-                                                                 'Export dataset...', 'Split at pauses...']
-    assert names[start + 6] == ''
+    names = names_in(window.topbar.menu)
+    start = names.index('Save a copy...')
+    assert names[start - 1:start + 5] == ['', 'Save a copy...', 'Save for Voice Lab...', 'Export manifest...',
+                                          'Export dataset...', '']
+    assert names_in(gear_menu(window, 'Takes')) == ['Move take to speaker...', 'Split at pauses...',
+                                                    'Discard the other takes of this line...', '', 'Keep selected takes...',
+                                                    'Move selected takes to speaker...', 'Discard selected takes...']
 
 
 def test_save_a_copy_has_its_own_shortcut_and_no_other_command_has_it(window):

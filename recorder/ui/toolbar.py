@@ -1,11 +1,11 @@
 """A row of command buttons that makes room gracefully: the labels go first, then the least important buttons move
 into a "more" menu, so nothing is ever clipped at the minimum window size."""
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QMenu, QToolButton
+from PySide6.QtWidgets import QFrame, QToolButton
 
 from . import icons
 from .palette import PALETTE
-from .widgets import hbox
+from .widgets import Menu, hbox
 
 SPACING = 2
 MARGINS = (8, 6, 8, 6)
@@ -36,7 +36,7 @@ class ToolBar(QFrame):
         self.more.setAccessibleName('More commands')
         self.more.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.more.setFocusPolicy(Qt.FocusPolicy.TabFocus)
-        self.menu = QMenu(self.more)
+        self.menu = Menu(self.more)
         self.more.setMenu(self.menu)
         self.more.hide()
         self._more_width = 34

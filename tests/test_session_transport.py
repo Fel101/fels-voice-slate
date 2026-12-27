@@ -48,6 +48,37 @@ def test_the_status_line_names_what_space_is_playing(session, cut_take):
     assert 'edited clip' in session.status_text
 
 
+@pytest.mark.parametrize('start', ['play', 'check_cuts'])
+def test_the_status_line_stops_saying_so_when_the_sound_has_ended(session, player, cut_take, start):
+    session.editor.set_selection(5.0, 6.0)
+    session.editor.cut_selection()              # a join, for Check joins
+    assert getattr(session.transport, start)() and session.status_text.startswith('Playing')
+    player.finished = True
+    session.transport.tick()
+    assert session.transport.mode is None and session.status_text == 'Ready.'
+
+
+def test_the_status_line_says_when_a_take_is_paused(session, cut_take):
+    session.transport.toggle()
+    playing = session.status_text
+    session.transport.toggle()
+    assert session.status_text == 'Paused.'
+    session.transport.toggle()
+    assert session.status_text == playing
+    session.transport.toggle()
+    session.transport.stop()
+    assert session.status_text == 'Ready.'
+
+
+def test_what_was_said_while_a_take_played_stays_when_it_ends(session, cut_take):
+    session.transport.play()
+    session.bus.status('Saved a copy.')
+    session.transport.toggle()
+    session.transport.toggle()
+    session.transport.stop()
+    assert session.status_text == 'Saved a copy.'
+
+
 def no_output(*args, **kwargs):
     raise OSError('Error opening OutputStream: Invalid device')
 

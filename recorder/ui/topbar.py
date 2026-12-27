@@ -1,12 +1,12 @@
 """The bar across the top: record, transport, the clock, the source and device, and the level meter."""
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QFont
-from PySide6.QtWidgets import QLabel, QMenu, QSizePolicy, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QLabel, QSizePolicy, QToolButton, QVBoxLayout, QWidget
 
 from ..i18n import tr
 from . import icons, theme
 from .palette import PALETTE
-from .widgets import ElidedCombo, Meter, Segmented, button, format_clock, hbox, tagged
+from .widgets import ElidedCombo, Menu, Meter, Segmented, button, format_clock, hbox, tagged
 
 
 class TopBar(QWidget):
@@ -85,7 +85,7 @@ class TopBar(QWidget):
         self.gear.setAccessibleName('Settings and more')
         self.gear.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.gear.setFocusPolicy(Qt.FocusPolicy.TabFocus)
-        self.menu = QMenu(self.gear)
+        self.menu = Menu(self.gear)
         self.gear.setMenu(self.menu)
         layout.addWidget(self.gear)
 

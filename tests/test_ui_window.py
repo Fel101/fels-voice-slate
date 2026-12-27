@@ -5,6 +5,7 @@ Everything runs on Qt's offscreen platform with a fake player, a fake capture an
 import subprocess
 import threading
 import zipfile
+from types import SimpleNamespace
 
 import pytest
 
@@ -19,6 +20,7 @@ from helpers import RATE, fill, finish_batch, record, speech  # noqa: E402
 from recorder import audio_import, clean, settings  # noqa: E402
 from recorder.ui.editor_panel import EditorPanel  # noqa: E402
 from recorder.ui.inspector import Inspector  # noqa: E402
+from recorder.ui.widgets import Menu  # noqa: E402
 
 
 def cards(window):
@@ -684,3 +686,40 @@ def test_a_first_window_fits_the_screen_but_never_goes_below_the_minimum(qapp, m
     assert on_screen(3840, 2000) == QSize(1440, 900)
     assert on_screen(1366, 728) == QSize(1306, 668)
     assert on_screen(800, 480) == QSize(1100, 600)
+
+
+# ---- the gear menu --------------------------------------------------------------------------------------------------------
+
+def every_action(menu):
+    for action in menu.actions():
+        if action.menu():
+            yield from every_action(action.menu())
+        elif not action.isSeparator():
+            yield action
+
+
+def test_the_gear_menu_fits_on_a_laptop_and_has_every_command_once(window):
+    """A 1080p screen at 150% leaves 672 pixels above the taskbar. The list of 28 commands took 945."""
+    menu = window.topbar.menu
+    menu.ensurePolished()
+    row = max(menu.actionGeometry(action).height() for action in menu.actions() if not action.isSeparator())
+    lines = sum(action.isSeparator() for action in menu.actions())
+    assert len(menu.actions()) - lines <= 17 and lines <= 6 and row <= 31
+    assert menu.sizeHint().height() <= 640
+    texts = [action.text() for action in every_action(menu)]
+    assert len(texts) == len(set(texts)) == 30 and texts[0] == 'Settings...' and texts[-1] == 'Quit'
+
+
+@pytest.mark.parametrize('corner', ['bottomRight', 'topLeft'])
+def test_a_menu_stays_clear_of_the_taskbar(window, qapp, monkeypatch, corner):
+    """Qt fits a menu into the whole screen on Windows, and the taskbar is drawn over the part of it that is there."""
+    menu = Menu(window)
+    for number in range(4):
+        menu.addAction(f'Command {number}')
+    screen = window.screen()
+    room = screen.geometry().adjusted(48, 48, -48, -48)
+    monkeypatch.setattr(menu, 'screen', lambda: SimpleNamespace(availableGeometry=lambda: room))
+    menu.popup(getattr(screen.geometry(), corner)())
+    ui_helpers.pump(qapp)
+    assert menu.isVisible() and room.contains(menu.geometry())
+    menu.close()

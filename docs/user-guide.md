@@ -33,7 +33,7 @@ To keep the program on the taskbar, pin the desktop icon (right-click it) rather
 
 | Area | What it holds |
 |---|---|
-| **Top bar** | Record (`F9`), Play (`Space`), Stop, Loop (`L`); the clock; the source (Microphone or System audio), the device, and which input of it when it has several; the Arm button; the level meter; and the gear menu with Settings, Import, the speaker's commands, Move take to speaker, Save a copy, Export manifest, Export dataset, Split at pauses, the commands for several takes, Load script, Open output folder and more. |
+| **Top bar** | Record (`F9`), Play (`Space`), Stop, Loop (`L`); the clock; the source (Microphone or System audio), the device, and which input of it when it has several; the Arm button; the level meter; and the gear menu with Settings, Import, Save a copy, Export manifest, Export dataset, Open output folder and more. In it, **Speaker**, **Takes**, **Script** and **Help** open menus of their own. |
 | **Left** | The speaker, what new takes are for, a box that filters the takes, and that speaker's takes. Each take shows a small waveform, its label (or its number and length, until you name it), when it was made, and a status: *Recording*, *In review* (the take that is open), *Kept*, *Changed* (kept, with changes the kept clip does not have yet), *No permission* (kept, but the permission was taken back), *Not kept*, or *Not saved* (the original could not be written yet). Hover over a take to see its length, when and from where it was made, and the start of its transcript. Right-click a take for its menu. See [Naming and finding takes](#naming-and-finding-takes), [Moving a take](#moving-a-take-to-another-speaker), and [Sharing your clips](#sharing-your-clips) for dragging a kept clip out of the window. |
 | **Middle** | The editor: tools, the waveform, a spectrogram, an overview strip, the words of the take when it has a draft transcript, and a line with In, Out, Length, Playhead and Zoom. While recording it shows the live waveform and a take-length guide instead. |
 | **Right** | Four tabs, **Clip**, **Process**, **Check** and **Script**, and under them the **Ready to keep?** card with the permission box, the two optional 18+ boxes, Keep, Re-record, Discard and Open folder. |
@@ -188,7 +188,7 @@ Script mode shows one prompt per take, which is handy for reading a list of sent
 
 1. Write the prompts in a text file, one per line. UTF-8 is best, and Notepad's other choices work too. Empty lines are
    ignored.
-2. Choose **Load script** from the gear menu (`Ctrl+Shift+L`).
+2. In the gear menu, choose **Script → Load script** (`Ctrl+Shift+L`).
 3. The current line appears above the waveform in large type. Move along the script with `Ctrl+Up` and `Ctrl+Down`, or
    the arrow buttons beside the line.
 4. Record the take. The line becomes its transcript, marked in the sidecar as *read from script* (or *edited* if you
@@ -209,20 +209,20 @@ choose **All takes** above the list to see every take again. With a draft transc
 has a mark after its state: a green ✓ when it was read as written, an amber ! when the reading check found places that
 differ. Its tooltip says how many.
 
-Once you have chosen, keep that take. **Discard the other takes of this line...**, in the take's right-click menu and the
-gear menu, sends the rest to the Recycle Bin after one question. It leaves the take open, and any kept clip of the line:
+Once you have chosen, keep that take. **Discard the other takes of this line...**, in the take's right-click menu and under
+**Takes** in the gear menu, sends the rest to the Recycle Bin after one question. It leaves the take open, and any kept clip of the line:
 a kept clip goes only when you discard it on its own.
 
 The script and your place in it are remembered, in a small `script.json` beside the settings, so a long list can be read over
-several sittings. **Clear script** in the gear menu stops using it.
+several sittings. **Script → Clear script** in the gear menu stops using it.
 
 ![The Script tab](images/script.png)
 
 ### Reading a script hands-free
 
 For a long list of lines, the program can move on by itself, so your hands can stay off the mouse. Choose
-**Hands-free reading...** beside the line, or in the gear menu (`Ctrl+Shift+H`), and turn on what you want. Each choice is
-remembered, and each is off until you turn it on.
+**Hands-free reading...** beside the line, or under **Script** in the gear menu (`Ctrl+Shift+H`), and turn on what you want. Each
+choice is remembered, and each is off until you turn it on.
 
 - **Go to the next line when a take ends**, and not only after Keep.
 - **End a take by itself after a pause** (1.5 seconds unless you choose otherwise). It waits until your voice has been heard,
@@ -288,16 +288,16 @@ A speaker is a person whose voice you are recording, and has their own folder. A
 speaker list, or `Ctrl+N`. After the first Keep for a speaker, the origin and allowed-use texts are remembered and
 filled in for their next takes. Your confirmation of permission is never remembered: it is asked for every clip.
 
-To change the name a speaker is shown under, choose **Rename speaker...** in the gear menu, or right-click the speaker
-list. Only the name changes: the speaker's folder keeps its old name, so no clip moves and nothing already kept is
+To change the name a speaker is shown under, choose **Speaker → Rename speaker...** in the gear menu, or right-click the
+speaker list. Only the name changes: the speaker's folder keeps its old name, so no clip moves and nothing already kept is
 touched. Two speakers cannot have the same name.
 
 ### A speaker's signed release
 
 ![The Speaker details dialog](images/speaker.png)
 
-When a voice is not your own, keep the signed release with the clips. **Speaker details...** (the gear menu, or right-click the
-speaker list) takes the file, such as a signed PDF, when it was signed, when it runs out, and notes. A copy goes in a `release`
+When a voice is not your own, keep the signed release with the clips. **Speaker details...** (under **Speaker** in the
+gear menu, or right-click the speaker list) takes the file, such as a signed PDF, when it was signed, when it runs out, and notes. A copy goes in a `release`
 folder in the speaker's folder, so it stays with them, and an earlier file stays there when you add a new one.
 
 Each clip kept after that names the release in its sidecar. A chip under the speaker warns when it runs out within 30 days. Once
@@ -307,15 +307,15 @@ clip, and the program cannot tell whether the file is what it says it is.
 
 ### Deleting a speaker
 
-**Delete speaker...** (the gear menu, or right-click the speaker list) moves the speaker's whole folder to the Recycle Bin: their
-kept clips, their original recordings, and their release. It says how much that is first. If the Recycle Bin cannot take it, it
+**Delete speaker...** (under **Speaker** in the gear menu, or right-click the speaker list) moves the speaker's whole folder to the
+Recycle Bin: their kept clips, their original recordings, and their release. It says how much that is first. If the Recycle Bin cannot take it, it
 asks before deleting anything for good. You can restore the folder from the Recycle Bin, but the speaker has left the list: put
 the folder back and add them again under the same name. Empty the Recycle Bin when someone asks you to delete their voice.
 
 ## Moving a take to another speaker
 
 A take that was recorded under the wrong speaker can be filed under the right one. Right-click the take and choose **Move
-to speaker**, or open it and choose **Move take to speaker...** in the gear menu, and pick the speaker. It needs a second
+to speaker**, or open it and choose **Takes → Move take to speaker...** in the gear menu, and pick the speaker. It needs a second
 speaker to move to, and it is not possible while recording. The take joins the other speaker's list, newest first like
 any list. If it was the open take, the next one in the old list opens in its place.
 
@@ -363,7 +363,7 @@ The filter box works inside what these show.
 
 Hold `Ctrl` and click takes to select several, hold `Shift` to select a run of them, or press `Ctrl+A` in the list to select them
 all. A plain click goes back to one take. The take in front does not change while you do this. Right-click the selection, or use
-the gear menu, to:
+**Takes** in the gear menu, to:
 
 - **Keep them.** A dialog shows what the takes say about their origin and allowed use, how many say each thing, and a box that
   starts empty. **Keep stays off until you tick it**, every time: this is your statement that you have the right to use this voice
@@ -453,7 +453,7 @@ once and leaves the clip as it was kept: there is nothing to update. Undo does n
 
 ## Splitting a long take
 
-**Split at pauses** (the toolbar's **...** menu or the gear menu) makes a new take of each part of a long take, cut in the middle
+**Split at pauses** (the toolbar's **...** menu, or **Takes** in the gear menu) makes a new take of each part of a long take, cut in the middle
 of its pauses. It says how many takes that will be, and how long, before it does anything. A part runs on to the first pause of at
 least a third of a second after it reaches the shortest good length for its purpose (2 seconds for a Sentence), so parts end where
 the speaker stopped. A last part too short to keep joins the one before.
@@ -611,8 +611,8 @@ written in the clip's sidecar and goes with the clip to Voice Lab. Hover over a 
 
 If a speaker changes their mind, withdraw their permission:
 
-- **For everything they have kept:** choose their name, then **Withdraw this speaker's permission...** in the gear menu, or
-  right-click the speaker list. This also covers kept clips that could not be loaded into the list.
+- **For everything they have kept:** choose their name, then **Speaker → Withdraw this speaker's permission...** in the gear
+  menu, or right-click the speaker list. This also covers kept clips that could not be loaded into the list.
 - **For one clip or several:** right-click the take, or the takes you selected, and choose **Withdraw permission...**.
 - **For the clip that is open:** untick **the permission box**, or only one of the two optional 18+ boxes below it.
 

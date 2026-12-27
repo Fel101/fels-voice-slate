@@ -667,6 +667,7 @@
 "Paths in the file are relative to the folder you save it in. A clip whose file has changed since it was kept is left out, and named.": "Pfade in der Datei sind relativ zum Ordner, in dem Sie sie speichern. Ein Clip, dessen Datei sich seit dem Behalten geändert hat, wird weggelassen und genannt.",
 "Pause": "Pause",
 "Pause that ends a take, in seconds": "Pause, die einen Take beendet, in Sekunden",
+"Paused.": "Pausiert.",
 "Peak": "Spitze",
 "Peak limiter": "Spitzenbegrenzer",
 "Peaks above -1 dBFS leave no headroom; the limiter keeps them under the ceiling.": "Spitzen über -1 dBFS lassen keine Reserve; der Begrenzer hält sie unter der Obergrenze.",

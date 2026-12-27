@@ -15,7 +15,7 @@ from PySide6.QtWidgets import QLabel, QMessageBox, QPushButton  # noqa: E402
 
 import ui_helpers  # noqa: E402
 from helpers import fill, record, speech  # noqa: E402
-from ui_helpers import click_row, row_point  # noqa: E402
+from ui_helpers import click_row, gear_menu, row_point  # noqa: E402
 from recorder import audio_core as ac  # noqa: E402
 from recorder import __version__, clean, transcript  # noqa: E402
 from recorder.ui import dialogs as dialog_mod  # noqa: E402
@@ -824,7 +824,7 @@ def test_check_for_updates_from_help_uses_the_browser_without_sockets(qapp, sess
     monkeypatch.setattr(QMessageBox, 'exec', lambda box: notices.append((box.windowTitle(), box.text())))
     window = MainWindow(session=session)
     window.timer.stop()
-    help_menu = next(action.menu() for action in window.topbar.menu.actions() if action.text() == 'Help')
+    help_menu = gear_menu(window, 'Help')
     updates = next(action for action in help_menu.actions() if action.text() == 'Check for updates')
     url = 'https://github.com/Fel101/fels-voice-slate/releases'
 

@@ -16,6 +16,11 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 - **The Script tab no longer squeezes the Keep card.** In windows about 800 to 900 high, and in the smallest, the lines under
   **Ready to keep?** were cut off and ran into each other while that tab was open. Its list now gives way first.
+- **The gear menu fits on a laptop.** It was one list of 28 commands, taller than most laptop screens, so the taskbar covered
+  **Quit** and most of **Help**. What belongs to a speaker, to takes and to a script is now under **Speaker**, **Takes** and
+  **Script**. Every menu in the window now also stays clear of the taskbar.
+- **The bottom line no longer says that something is playing when it has ended.** It goes back to *Ready.*, and says *Paused.*
+  while a take is paused.
 
 ## [1.2.0] - 2026-12-24
 
