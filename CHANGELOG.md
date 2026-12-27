@@ -5,7 +5,9 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [1.2.1] - 2026-12-27
+## [1.2.2] - 2026-12-27
+
+There was no release 1.2.1: that number went to a package that was tried and replaced before it came out.
 
 ### Added
 
