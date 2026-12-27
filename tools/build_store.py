@@ -10,8 +10,8 @@ your own computer, build it with --unsigned and run this in a PowerShell opened 
     Add-AppxPackage -AllowUnsigned build-store\\Fels-Voice-Slate-<version>-unsigned.msix
 
 A package cannot change its own folder or fetch new parts of the program, so it brings the speech recognizer, and only the
-speech model is downloaded (recorder/store_app.py). It needs `uv`, as the installer does, and makeappx and makepri from the
-Windows SDK.
+speech model is downloaded (recorder/store_app.py). It needs `uv`, as the installer does, and makeappx, makepri and mt from
+the Windows SDK.
 """
 import argparse
 import os
@@ -32,7 +32,9 @@ UNSIGNED = 'OID.2.25.311729368913984317654407730594956997722=1'      # what mark
 PATH_FILE, PATH_LINE = 'voice-slate.pth', '..\\..\\..\n'
 # What makes environments and installs into them: nothing in a package can do either.
 NOT_IN_A_PACKAGE = ('setup-transcripts.bat', 'requirements.txt', 'requirements-asr.txt', 'python/Lib/ensurepip', 'python/Lib/venv',
-                    'python/Lib/ctypes/macholib', 'python/Lib/site-packages/setuptools/*.exe')
+                    'python/Lib/ctypes/macholib', 'python/Lib/site-packages/setuptools/*.exe',
+                    'python/DLLs/tcl86t.dll', 'python/DLLs/tk86t.dll', 'python/DLLs/_tkinter.pyd', 'python/DLLs/_test*.pyd',
+                    'python/DLLs/_ctypes_test.pyd')
 
 # PyAV brings video codecs under the GPL (x264, x265), and the program reads its WAV files without it (recorder/asr_worker.py).
 # The other is NVIDIA's, for graphics cards, and drafts are made on the processor.
@@ -76,7 +78,7 @@ print('the recognizer loads')
 
 
 def tool(name):
-    """makeappx or makepri, from the newest Windows SDK on this computer."""
+    """makeappx, makepri or mt, from the newest Windows SDK on this computer."""
     found = sorted((path for path in KITS.glob(f'10.*/x64/{name}.exe')),
                    key=lambda path: [int(part) for part in path.parent.parent.name.split('.')])
     if not found:
@@ -87,6 +89,25 @@ def tool(name):
 def manifest(name, publisher, publisher_name):
     values = {'name': name, 'publisher': publisher, 'publisher_name': publisher_name, 'version': base.version()}
     return re.sub(r'\{(\w+)\}', lambda match: escape(values[match[1]], {'"': '&quot;'}), MANIFEST.read_text(encoding='utf-8'))
+
+
+SHARP = ('<dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2</dpiAwareness>'
+         '<dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>')
+
+
+def declare_sharp(text):
+    """A program's own manifest with the line that says it draws sharply on high-resolution screens."""
+    if text.count('</windowsSettings>') != 1:
+        sys.exit("The manifest inside pythonw.exe is not the one this tool knows, so it cannot say that the window is sharp.")
+    return text if '<dpiAwareness' in text else text.replace('</windowsSettings>', SHARP + '</windowsSettings>')
+
+
+def mark_sharp(python, work):
+    """Qt draws the window sharply whatever this file says, but Microsoft's certification reads it from the file."""
+    program, declared = python / 'pythonw.exe', work / 'pythonw.manifest'
+    base.run([tool('mt'), '-nologo', f'-inputresource:{program};#1', f'-out:{declared}'])
+    declared.write_text(declare_sharp(declared.read_text(encoding='utf-8-sig')), encoding='utf-8')
+    base.run([tool('mt'), '-nologo', '-manifest', declared, f'-outputresource:{program};#1'])
 
 
 def index_icons(app, work):
@@ -117,6 +138,7 @@ def build(work, name, publisher, publisher_name):
     (python / 'Lib' / 'site-packages' / PATH_FILE).write_text(PATH_LINE, encoding='utf-8')
     (app / 'AppxManifest.xml').write_text(manifest(name, publisher, publisher_name), encoding='utf-8')
     base.compile_program(python, app)
+    mark_sharp(python, work)
     start = [python / 'python.exe', '-E', '-s', '-P', '-c']
     base.run([*start, ICONS, app / 'Assets'], cwd=work)
     base.smoke_test(python, app, work)

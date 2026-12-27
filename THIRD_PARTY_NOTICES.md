@@ -51,7 +51,8 @@ The installer does not contain FFmpeg, the speech recognizer or a speech model. 
 [Inno Setup](https://jrsoftware.org/isinfo.php), whose licence puts no conditions on what it packs.
 
 The Microsoft Store package that `tools/build_store.py` makes distributes the same, and the speech recognizer below **without
-PyAV**, whose Windows package includes the x264 and x265 codecs under the GPL, and without NVIDIA's cuDNN. It contains no
+PyAV**, whose Windows package includes the x264 and x265 codecs under the GPL, and without NVIDIA's cuDNN. One line is added to the
+manifest inside Python's `pythonw.exe`: that its window is sharp on high-resolution screens. It contains no
 FFmpeg and no speech model. Windows does not let anyone change the files of an installed package: to use another build of Qt, put
 it into the folder `app` that the tool makes and pack that.
 

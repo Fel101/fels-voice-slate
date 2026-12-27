@@ -189,6 +189,17 @@ def test_the_languages_of_the_package_are_the_windows_own():
     assert languages == ['en-us', *sorted(path.stem for path in FOLDER.glob('*.json'))]
 
 
+def test_the_program_file_says_that_its_window_is_sharp():
+    own = '<application><windowsSettings><longPathAware>true</longPathAware></windowsSettings></application>'
+    marked = build_store.declare_sharp(own)
+    settings_in_it, = find(ElementTree.fromstring(marked), 'windowsSettings')
+    assert [(element.tag.split('}')[-1], element.text) for element in settings_in_it] == [
+        ('longPathAware', 'true'), ('dpiAwareness', 'PerMonitorV2'), ('dpiAware', 'true/pm')]
+    assert build_store.declare_sharp(marked) == marked
+    with pytest.raises(SystemExit):
+        build_store.declare_sharp('<application/>')
+
+
 def test_codecs_under_the_gpl_are_not_passed_on():
     assert {'python/Lib/site-packages/av', 'python/Lib/site-packages/av.libs'} <= set(build_store.NOT_PASSED_ON)
 
