@@ -1374,5 +1374,11 @@
 "{take}: your latest changes could not be saved ({error})": "{take}: Ihre letzten Änderungen konnten nicht gespeichert werden ({error})",
 "{title}: {done} of {total}": "{title}: {done} von {total}",
 "{title}: {done} of {total}, {percent}": "{title}: {done} von {total}, {percent}",
-"{title}: {percent}": "{title}: {percent}"
+"{title}: {percent}": "{title}: {percent}",
+"Draft transcripts are not set up: press Suggest from audio to download a speech model once, or type the transcript instead.": "Transkriptentwürfe sind noch nicht eingerichtet. Drücken Sie „Aus dem Ton vorschlagen“, um einmalig ein Sprachmodell herunterzuladen, oder geben Sie das Transkript ein.",
+"Not set up. Suggest from audio downloads a speech model, or type the transcript: that always works.": "Nicht eingerichtet. „Aus dem Ton vorschlagen“ lädt ein Sprachmodell herunter, oder tippen Sie das Transkript: Das geht immer.",
+"FFmpeg (noise reduction) and a speech model (draft transcripts) are optional. Suggest from audio downloads a speech model and fills it in here. The program goes online for nothing else.": "FFmpeg (Rauschminderung) und ein Sprachmodell (Transkriptentwürfe) sind optional. „Aus dem Ton vorschlagen“ lädt ein Sprachmodell herunter und trägt es hier ein. Für nichts anderes geht das Programm online.",
+"Draft transcripts need a speech model, and this computer does not have one yet.\n\nThe setup downloads one once, from Hugging Face: {models} MB for the model you choose. A window asks which model before anything is downloaded. Nothing you record is sent anywhere, and the program goes online for nothing else.\n\nOpen the setup now?": "Für Transkriptentwürfe ist ein Sprachmodell erforderlich. Auf diesem Computer ist noch keines.\n\nDie Einrichtung lädt es einmalig von Hugging Face herunter: {models} MB, je nach Modell. Vor dem Download wählen Sie das Modell aus. Ihre Aufnahmen bleiben auf diesem Computer, und für nichts anderes geht das Programm online.\n\nEinrichtung jetzt öffnen?",
+"It came from the Microsoft Store, which keeps it up to date.": "Es kommt aus dem Microsoft Store, der es aktuell hält.",
+"Open the updates page of the Microsoft Store": "Öffnet die Seite mit den Updates im Microsoft Store"
 }

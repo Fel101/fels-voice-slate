@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Microsoft Store package of Fel's Voice Slate. tools/build_store.py fills in the names in braces and packs it.
+     Name, Publisher and PublisherDisplayName are the ones Partner Center gives when the name is reserved. -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap uap10 rescap">
+  <Identity Name="{name}" Publisher="{publisher}" Version="{version}.0" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>Fel's Voice Slate</DisplayName>
+    <PublisherDisplayName>{publisher_name}</PublisherDisplayName>
+    <Description>Record, edit and check clean voice clips</Description>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Resources>
+    <Resource Language="en-us" />
+    <Resource Language="de" />
+    <Resource Language="es" />
+    <Resource Language="fr" />
+  </Resources>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+    <!-- Microsoft's C++ runtime, which the speech recognizer needs. Windows installs it with the program. -->
+    <PackageDependency Name="Microsoft.VCLibs.140.00.UWPDesktop" MinVersion="14.0.33728.0"
+                       Publisher="CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US" />
+  </Dependencies>
+  <Capabilities>
+    <Capability Name="internetClient" />
+    <rescap:Capability Name="runFullTrust" />
+    <DeviceCapability Name="microphone" />
+  </Capabilities>
+  <Applications>
+    <!-- -P: the folder it is started in must not come before the program's own files; python\Lib\site-packages\voice-slate.pth
+         says where those are. -->
+    <Application Id="VoiceSlate" Executable="python\pythonw.exe" uap10:TrustLevel="mediumIL"
+                 uap10:RuntimeBehavior="packagedClassicApp" uap10:Parameters="-E -s -P -m recorder">
+      <uap:VisualElements DisplayName="Fel's Voice Slate" Description="Record, edit and check clean voice clips"
+                          BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png"
+                          Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile ShortName="Voice Slate" />
+      </uap:VisualElements>
+    </Application>
+  </Applications>
+</Package>

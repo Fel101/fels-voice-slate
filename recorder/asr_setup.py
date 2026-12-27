@@ -9,6 +9,8 @@ stays small), and faster-whisper fetches the chosen model from Hugging Face into
 their recordings is sent, and the program itself never goes online. Once the recognizer has run on a second of quiet
 audio, the settings that name it are written (`asr_python`, `asr_model`, `asr_language`), so draft transcripts work from
 then on. Nothing is written when a step fails. See "Draft transcripts" in the README.
+
+The version from the Microsoft Store brings the recognizer, so there only the model is fetched (store_app.py).
 """
 import os
 import re
@@ -21,7 +23,7 @@ from pathlib import Path
 import numpy as np
 
 from . import audio_core as ac
-from . import settings, transcript
+from . import settings, store_app, transcript
 
 REQUIREMENTS = 'requirements-asr.txt'
 VENV = '.venv-asr'
@@ -79,11 +81,27 @@ Fel's Voice Slate itself never goes online; only this setup does, now that you r
 recordings is sent. A draft is a guess: you listen and correct it before a clip is kept.
 """
 
+STORE_INTRO = f"""
+Draft transcripts: get a speech model
+
+Fel's Voice Slate can suggest a transcript from the audio. The program has the speech recognizer; it needs a speech
+model, {MODEL_RANGE} MB, the one you choose, from Hugging Face. Windows removes the model when you uninstall the program.
+
+This download is the only time Fel's Voice Slate goes online. Nothing about you or your recordings is sent. A draft is a
+guess: you listen and correct it before a clip is kept.
+"""
+
+
 def offer():
     from .i18n import tr
 
     sizes = [mb for mb, _ in SIZES.values()]
     model_range = tr('{low} to {high}').format(low=min(sizes), high=max(sizes))
+    if store_app.packaged():
+        return tr('Draft transcripts need a speech model, and this computer does not have one yet.\n\n'
+                  'The setup downloads one once, from Hugging Face: {models} MB for the model you choose. A window asks which '
+                  'model before anything is downloaded. Nothing you record is sent anywhere, and the program goes online for '
+                  'nothing else.\n\nOpen the setup now?').format(models=model_range)
     return tr('Draft transcripts need a speech recognizer, and this computer does not have one yet.\n\n'
               "The setup downloads one once, from PyPI and Hugging Face, and keeps it in this program's folder: about "
               '{recognizer} MB for the recognizer and {models} MB for the speech model you choose. '
@@ -100,6 +118,17 @@ and Suggest from audio fills in a draft for you to listen to and correct.
 The recognizer is in {venv} and the model in {model}. To undo all this, delete those two folders and clear the speech
 recognizer lines in Settings.
 """
+
+STORE_DONE = """
+Done. Draft transcripts are set up with {what}.
+
+Suggest from audio now fills in a draft for you to listen to and correct.
+
+The model is in {model}. To undo this, delete that folder and clear the speech recognizer lines in Settings.
+"""
+
+BROKEN = """The speech recognizer that comes with Fel's Voice Slate did not start. Repair the program: Windows Settings, Apps,
+Installed apps, Fel's Voice Slate, Advanced options, Repair."""
 
 TOO_NEW = """Draft transcripts need Python {oldest} to {newest}, and Fel's Voice Slate is running on Python {version}.
 
@@ -326,17 +355,22 @@ def check_recognizer(python, model, language):
 
 
 def save_settings(python, model, language):
-    """Point the settings at what was installed. `None` for the language removes it, so each clip's is detected."""
-    settings.update({'asr_python': str(python), 'asr_model': str(model), 'asr_language': language})
+    """Point the settings at what was installed, with no `python` for the one that comes with the program: its folder has
+    the version in its name, and the next update would leave the settings behind. `None` for the language removes it, so
+    each clip's is detected."""
+    settings.update({'asr_python': str(python) if python else None, 'asr_model': str(model), 'asr_language': language})
 
 
 # ---- the whole setup --------------------------------------------------------------------------------------------------
 
 def _set_up(folder, size, language, yes):
-    print(INTRO)
-    python = folder / VENV / 'Scripts' / 'python.exe'
+    comes_with_it = store_app.packaged()
+    print(STORE_INTRO if comes_with_it else INTRO)
+    python = store_app.recognizer_python() if comes_with_it else folder / VENV / 'Scripts' / 'python.exe'
     get_recognizer = not recognizer_ready(python)
     starter = None
+    if get_recognizer and comes_with_it:
+        raise SetupError(BROKEN)
     if get_recognizer:                                  # what cannot work is said now, before any question or download
         check_runtime()
         starter = python_for_recognizer()
@@ -354,7 +388,9 @@ def _set_up(folder, size, language, yes):
         if get_recognizer:
             print(f'  - the speech recognizer from PyPI, about {RECOGNIZER_MB} MB, into {VENV}')
         if get_model:
-            print(f'  - {describe(size, language)} from Hugging Face, about {SIZES[size][0]:,} MB, into {MODELS}')
+            print(f'  - {describe(size, language)} from Hugging Face, about {SIZES[size][0]:,} MB, into '
+                  f'{folder / MODELS if comes_with_it else MODELS}')
+        folder.mkdir(parents=True, exist_ok=True)
         _enough_space(folder, (RECOGNIZER_INSTALLED_MB if get_recognizer else 0) + (SIZES[size][0] if get_model else 0))
         if not yes and not _confirm('Go ahead?'):
             print('Nothing was downloaded or changed.')
@@ -367,20 +403,33 @@ def _set_up(folder, size, language, yes):
         fetch_model(python, name, model, SIZES[size][0])
     print('Checking that the recognizer works ...')
     check_recognizer(python, model, language)
-    save_settings(python, model, language)
-    print(DONE.format(what=describe(size, language), venv=VENV, model=f'{MODELS}\\{model.name}'))
+    save_settings(None if comes_with_it else python, model, language)
+    if comes_with_it:
+        print(STORE_DONE.format(what=describe(size, language), model=model))
+    else:
+        print(DONE.format(what=describe(size, language), venv=VENV, model=f'{MODELS}\\{model.name}'))
     return 0
 
 
 def run(size=None, language=None, yes=False, folder=None):
     """Set up draft transcripts. `size` and `language` are what was typed, or None to ask. Returns the exit code:
     0 when it is done or the person said no, 1 when a step failed or it was cancelled, 2 for an answer it cannot use."""
-    folder = Path(folder) if folder else settings.program_dir()
+    folder = Path(folder) if folder else store_app.data_dir() if store_app.packaged() else settings.program_dir()
     try:
         return _set_up(folder, size, language, yes)
     except (KeyboardInterrupt, EOFError):
         print('\nCancelled. Nothing in your settings was changed.')
         return 1
     except SetupError as e:
-        print(f'\n{e}\nNothing in your settings was changed. Run {transcript.SETUP_SCRIPT} again to try again.')
+        again = 'Press Suggest from audio' if store_app.packaged() else f'Run {transcript.SETUP_SCRIPT} again'
+        print(f'\n{e}\nNothing in your settings was changed. {again} to try again.')
         return 1
+
+
+def open_console():
+    """Start this setup in a console of its own, for the version from the Microsoft Store: a window started without one
+    cannot ask its questions, and the package has no script for a person to open."""
+    folder = store_app.data_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    subprocess.Popen([str(store_app.recognizer_python()), '-E', '-s', '-P', '-m', 'recorder', '--setup-transcripts',
+                      '--pause'], cwd=folder, creationflags=getattr(subprocess, 'CREATE_NEW_CONSOLE', 0))

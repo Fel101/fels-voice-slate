@@ -90,6 +90,11 @@ are very welcome, above all to the statement of permission, which has to mean ex
 test, and fails if that does not work. `--no-installer` stops before Inno Setup. Beside the installer it writes `SHA256SUMS`, which holds the installer's
 SHA-256.
 
+**The Microsoft Store package.** `python tools/build_store.py`, with the Windows SDK installed, builds the same program folder with
+the speech recognizer in it and packs it as an `.msix` in `build-store/`. The program is not in the Store yet. The top of the tool
+says how to try the package on your own computer. The `package` fixture in `tests/test_store_app.py` makes the program believe it
+is one.
+
 **Making a release.** Only the release workflow (`.github/workflows/release.yml`) puts files on a release, because only what it
 built from the tag is attested.
 

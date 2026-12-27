@@ -22,6 +22,7 @@ from pathlib import Path
 import soundfile as sf
 
 from . import audio_core as ac
+from . import store_app
 from .asr_worker import language_code
 from .core.reading import clean_words
 from .i18n import tr
@@ -34,12 +35,24 @@ ELLIPSIS = ('...', '…')
 
 
 def not_set_up():
+    if store_app.packaged():
+        return tr('Draft transcripts are not set up: press Suggest from audio to download a speech model once, or type the '
+                  'transcript instead.')
     return tr('Draft transcripts are not set up: run {script} in the program folder (it downloads a speech model '
               'once), or see the README. Type the transcript instead.').format(script=SETUP_SCRIPT)
 
 
 class DraftUnavailable(ValueError):
     pass
+
+
+def recognizer(data):
+    """(the Python with the speech recognizer, the model's folder) that the settings name, None for what they do not. The
+    version from the Microsoft Store brings a recognizer, which serves when the settings name none that is there."""
+    python = data.get('asr_python')
+    if store_app.packaged() and not (python and Path(python).is_file()):
+        python = str(store_app.recognizer_python())
+    return python, data.get('asr_model')
 
 
 def available(python, model):

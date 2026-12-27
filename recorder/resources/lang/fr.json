@@ -1374,5 +1374,11 @@
 "{take}: your latest changes could not be saved ({error})": "{take} : vos dernières modifications n'ont pas pu être enregistrées ({error})",
 "{title}: {done} of {total}": "{title} : {done} sur {total}",
 "{title}: {done} of {total}, {percent}": "{title} : {done} sur {total}, {percent}",
-"{title}: {percent}": "{title} : {percent}"
+"{title}: {percent}": "{title} : {percent}",
+"Draft transcripts are not set up: press Suggest from audio to download a speech model once, or type the transcript instead.": "Les brouillons de transcription ne sont pas configurés. Appuyez sur « Suggérer depuis le son » pour télécharger une fois un modèle vocal, ou saisissez la transcription.",
+"Not set up. Suggest from audio downloads a speech model, or type the transcript: that always works.": "Non configuré. « Suggérer depuis le son » télécharge un modèle vocal, ou saisissez la transcription : cela marche toujours.",
+"FFmpeg (noise reduction) and a speech model (draft transcripts) are optional. Suggest from audio downloads a speech model and fills it in here. The program goes online for nothing else.": "FFmpeg (réduction du bruit) et un modèle vocal (brouillons de transcription) sont facultatifs. « Suggérer depuis le son » télécharge un modèle vocal et l’inscrit ici. Le programme ne va en ligne pour rien d’autre.",
+"Draft transcripts need a speech model, and this computer does not have one yet.\n\nThe setup downloads one once, from Hugging Face: {models} MB for the model you choose. A window asks which model before anything is downloaded. Nothing you record is sent anywhere, and the program goes online for nothing else.\n\nOpen the setup now?": "Les brouillons de transcription ont besoin d’un modèle vocal, et cet ordinateur n’en a pas encore.\n\nLa configuration en télécharge un une seule fois, depuis Hugging Face : {models} Mo selon le modèle choisi. Une fenêtre demande quel modèle avant tout téléchargement. Rien de ce que vous enregistrez n’est envoyé, et le programme ne va en ligne pour rien d’autre.\n\nOuvrir la configuration maintenant ?",
+"It came from the Microsoft Store, which keeps it up to date.": "Il vient du Microsoft Store, qui le tient à jour.",
+"Open the updates page of the Microsoft Store": "Ouvre la page des mises à jour du Microsoft Store"
 }

@@ -37,8 +37,7 @@ class Drafts:
         self.worker = transcript.Worker()   # the recognizer kept running, so a draft after a cut does not reload the model
 
     def _recognizer(self):
-        data = settings.load(self.settings_file)
-        return data.get('asr_python'), data.get('asr_model')
+        return transcript.recognizer(settings.load(self.settings_file))
 
     def _language(self):
         language = settings.load(self.settings_file).get('asr_language')

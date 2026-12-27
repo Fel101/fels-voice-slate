@@ -12,7 +12,7 @@ from PySide6.QtCore import QByteArray, QSize, QStandardPaths, Qt, QTimer, Signal
 from PySide6.QtGui import QAccessible, QAccessibleAnnouncementEvent, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QMenu, QWidget
 
-from .. import asr_setup, audio_import, dataset, handoff, launch, manifest, share, transcript
+from .. import asr_setup, audio_import, dataset, handoff, launch, manifest, share, store_app, transcript
 from .. import clean, settings
 from ..audio_io import list_outputs
 from ..clean import CleanError
@@ -247,6 +247,8 @@ class MainWindow(QMainWindow):
         a.settings.triggered.connect(self.open_settings)
         a.shortcuts.triggered.connect(self.dialogs.shortcuts)
         a.check_for_updates.triggered.connect(self.dialogs.check_for_updates)
+        if store_app.packaged():
+            a.check_for_updates.setToolTip(tr('Open the updates page of the Microsoft Store'))
         a.diagnostics.triggered.connect(self.export_diagnostics)
         a.about.triggered.connect(self.dialogs.about)
         a.quit.triggered.connect(self.close)
@@ -345,7 +347,7 @@ class MainWindow(QMainWindow):
             self._errors_shown.add(text)
             self.dialogs.notice('error', 'Something went wrong', text + '\n\n' + tr(
                 'The last action may not have finished. Your recordings are not affected. The details are in {log}').format(
-                log=launch.log_path()))
+                log=store_app.real_path(launch.log_path())))
 
     def _derived(self):
         """The measurement of the current recipe if it is ready (never starts one)."""
@@ -1530,10 +1532,14 @@ class MainWindow(QMainWindow):
     def _offer_transcript_setup(self):
         """Suggest from audio was pressed with no recognizer: say so, and offer the one-time setup that gets one."""
         self.session.bus.status(transcript.not_set_up())
+        packaged = store_app.packaged()
         script = settings.program_dir() / transcript.SETUP_SCRIPT
-        if script.is_file() and self.dialogs.confirm('Set up draft transcripts?', asr_setup.offer(), yes='Open the setup',
+        if (packaged or script.is_file()) and self.dialogs.confirm('Set up draft transcripts?', asr_setup.offer(), yes='Open the setup',
                                                      no='Not now'):
-            self.dialogs.open_path(script)
+            if packaged:
+                asr_setup.open_console()
+            else:
+                self.dialogs.open_path(script)
 
     def suggest_transcript(self):
         take = self.session.current

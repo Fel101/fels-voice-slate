@@ -39,10 +39,12 @@ recorder/
   launch.py      what a windowless start needs: a log file, one copy at a time, and an error window instead of a console
   shortcut.py    the icon in the program folder, on the desktop or in the Start menu (a Windows .lnk file made through the shell's own COM interfaces)
   hotkey.py      F9 while another program is in front: Windows' RegisterHotKey, heard in Qt's event loop
+  store_app.py   what is different in the Microsoft Store's version: its own recognizer, and where a speech model goes
   resources/     the program's SVG icon, its PNG and ICO renders, and the language files
-installer/       the Inno Setup script of the Windows installer
+installer/       the Inno Setup script of the Windows installer, and the manifest of the Microsoft Store package
 tools/           shoot.py draws the screenshots; synthetic.py makes test audio and a fake capture; make_icon.py draws the icon;
-                 build_installer.py builds the installer and its SHA256SUMS; strings.py lists the text there is to translate;
+                 build_installer.py builds the installer and its SHA256SUMS; build_store.py builds the Microsoft Store package;
+                 strings.py lists the text there is to translate;
                  release_notes.py and check_release_files.py are steps of the release workflow
 tests/           the test suite
 ```
@@ -241,6 +243,12 @@ pinned packages in a folder, removes what the window does not use from Qt and Py
 a test, before Inno Setup packs it (`installer/voice-slate.iss`). A real Python is what lets `setup-transcripts.bat` make its
 environment there too, Qt stays a plain library that can be replaced, and virus scanners flag it less often than a frozen program.
 It installs per user, so the program folder is writable.
+
+`tools/build_store.py` makes the Microsoft Store package from the same folder and `installer/AppxManifest.xml`. Nothing in an
+installed package can be written, and new parts of the program may not be fetched later. So it brings the speech recognizer, and
+`recorder/store_app.py` sends the speech model to the package's data folder, which Windows removes with the program. Windows
+also shows a packaged program a private copy of new folders in `%APPDATA%` and `%LOCALAPPDATA%`, while a folder that is already
+there is shared. That is why `handoff.py` must only look for Voice Lab's inbox in `%LOCALAPPDATA%\Fels` and never make that folder.
 
 A release is made by `.github/workflows/release.yml` from a version tag, after the tests pass on that commit. It builds the
 installer and `SHA256SUMS`, has GitHub attest both (`actions/attest`), puts them on a draft release, and checks the draft's own

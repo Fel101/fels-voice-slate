@@ -18,7 +18,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-from . import __version__, launch, settings
+from . import __version__, launch, settings, store_app
 
 REQUIRED = (('PySide6', 'the window'), ('numpy', 'audio maths'), ('scipy', 'filters and resampling'),
             ('soundfile', 'reading and writing WAV files'), ('sounddevice', 'the microphone and playback'),
@@ -51,12 +51,15 @@ def installed(data):
     lines.append(f'  {"ok     " if ffmpeg else "absent "}  {"noise cleaning (FFmpeg, optional)":40s} {ffmpeg or "not found"}')
     try:
         from . import transcript
-        drafts = transcript.available(data.get('asr_python'), data.get('asr_model'))
+        drafts = transcript.available(*transcript.recognizer(data))
     except ImportError:                                 # soundfile is missing, which the lines above already say
         drafts = False
     lines.append(f'  {"ok     " if drafts else "absent "}  {"draft transcripts (optional)":40s} '
-                 f'{"ready" if drafts else "not set up: run setup-transcripts.bat"}')
+                 f'{"ready" if drafts else "not set up: " + HOW[store_app.packaged()]}')
     return lines, missing
+
+
+HOW = {False: 'run setup-transcripts.bat', True: 'press Suggest from audio'}
 
 
 # ---- hiding names -----------------------------------------------------------------------------------------------------
