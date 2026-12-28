@@ -5,6 +5,12 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A word beside a cut is no longer struck through by mistake.** In the new draft transcript made after a cut, the word just
+  before or after the cut could stand struck through under the waveform, although it was still in the clip. Clicking it then
+  brought the cut part back instead of selecting the word.
+
 ## [1.2.2] - 2026-12-27
 
 There was no release 1.2.1: that number went to a package that was tried and replaced before it came out.

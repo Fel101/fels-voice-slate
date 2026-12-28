@@ -353,8 +353,9 @@ None of these changes a kept clip, and none goes online.
   languages written without spaces. `workspace.reading_of` gives the check for a take, or None when the draft was made before the
   latest cuts, and `Drafts` asks for a new draft when that happens.
 - **The words** come from the recognizer in seconds of the edited clip, and `Drafts` stores them in seconds of the master, as the
-  edits are. `analysis.quietest_near` moves the edges of a word to the quiet beside it, because the recognizer's times are rough.
-  `ui/words.py` shows them as links in a text view, which gives the keyboard and a screen reader what they need.
+  edits are. The recognizer's times are rough, so `render.word_to_master` keeps a word in the kept part that holds its middle: an
+  edge that falls across a join would put the whole cut inside the word. `analysis.quietest_near` moves the edges of a word to the
+  quiet beside it. `ui/words.py` shows them as links in a text view, which gives the keyboard and a screen reader what they need.
 - **Splitting** (`analysis.split_ranges`, `Workspace.split_take`) makes ordinary takes with their own originals, cut in the middle of
   pauses, and leaves the long take alone. `Workspace.split_part` makes one part, writes its original and lets go of its audio;
   `split_done` lists and opens them. The window runs the parts through `Batch.split`.

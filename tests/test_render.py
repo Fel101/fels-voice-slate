@@ -5,6 +5,7 @@ from helpers import RATE, speech, tone
 from recorder import audio_core as ac
 from recorder.core import render
 from recorder.core.edits import History
+from recorder.core.reading import word_is_cut
 
 
 # ---- region operations ------------------------------------------------------------------------------------------------
@@ -245,6 +246,32 @@ def test_edited_time_maps_back_to_the_master_timeline():
     assert render.edited_to_master(2.5, segments, RATE) == pytest.approx(5.5)
     assert render.edited_to_master(99, segments, RATE) == pytest.approx(9.0)
     assert render.edited_to_master(1.0, [], RATE) == 0.0
+
+
+def test_a_word_maps_into_the_kept_part_that_holds_its_middle():
+    segments = [(0, 91200), (115680, 216960)]               # 1.90 to 2.41 s is cut, and the recording is 4.52 s long
+    to_master = render.word_to_master
+    assert to_master(1.50, 1.84, segments, RATE) == pytest.approx((1.50, 1.84))
+    assert to_master(1.85, 2.20, segments, RATE) == pytest.approx((2.41, 2.71))      # its start is before the join
+    assert to_master(1.60, 1.95, segments, RATE) == pytest.approx((1.60, 1.90))      # its end is after the join
+    assert to_master(1.60, 1.90, segments, RATE) == pytest.approx((1.60, 1.90))      # and right on it
+    assert to_master(2.22, 2.60, segments, RATE) == pytest.approx((2.73, 3.11))
+    assert to_master(3.80, 4.20, segments, RATE) == pytest.approx((4.31, 4.52))      # it ends after the clip does
+    assert to_master(9.00, 9.50, segments, RATE) == pytest.approx((4.52, 4.52))
+    assert to_master(1.00, 1.50, [], RATE) == (0.0, 0.0)
+
+
+def test_no_word_heard_in_the_clip_maps_into_a_cut():
+    """Wherever the recognizer puts a word, it was heard, so it is in the clip. The cuts move to zero crossings, so the kept
+    parts differ a little from the times in the recipe."""
+    x = speech(6.0)
+    h = cut_only(x, (0.0, 0.503), (1.111, 1.702), (1.854, 2.408), (4.001, 4.777), (5.5, 6.0))
+    segments = render.segments_of(x, RATE, h.edits)
+    clip = sum(b - a for a, b in segments) / RATE
+    for length in (0.04, 0.3, 1.1):
+        for start in np.arange(0.0, clip - length, 0.007):
+            place = render.word_to_master(start, start + length, segments, RATE)
+            assert not word_is_cut(*place, h.edits), (start, length, place)
 
 
 def test_master_time_maps_onto_the_edited_timeline():

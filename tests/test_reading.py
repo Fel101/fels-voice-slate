@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 import soundfile as sf
 
-from helpers import bursts, fill, record, settle
+from helpers import bursts, fill, record, settle, tone
 from recorder import transcript
 from recorder.core import analysis, reading
 from recorder.session.workspace import reading_of
@@ -215,6 +215,36 @@ def test_the_times_of_words_come_back_on_the_masters_timeline(session, monkeypat
     session.drafts.request(take)
     session.tick()
     assert take.meta['draft_words'] == [('late', pytest.approx(7.0, abs=0.01), pytest.approx(7.5, abs=0.01))]
+
+
+ONE_CUT = [(1.90, 2.41)]                    # the edited clip has its join at 1.90 s
+TWO_CUTS = [(1.90, 2.41), (2.61, 3.00)]     # and here at 1.90 and 2.10 s, with 0.2 s kept between them
+
+
+@pytest.mark.parametrize('cuts, heard, place', [
+    ([], (1.85, 2.20), (1.85, 2.20)),
+    (ONE_CUT, (1.50, 1.84), (1.50, 1.84)),
+    (ONE_CUT, (2.22, 2.60), (2.73, 3.11)),
+    (ONE_CUT, (1.85, 2.20), (2.41, 2.71)),
+    (ONE_CUT, (1.50, 1.95), (1.50, 1.90)),
+    (TWO_CUTS, (1.86, 2.13), (2.41, 2.61)),
+    (TWO_CUTS, (1.86, 2.50), (3.00, 3.40)),
+], ids=['nothing cut', 'before the join', 'after the join', 'after it, heard from before it', 'before it, heard past it',
+        'between two joins, heard past both', 'after two joins, heard from before both'])
+def test_a_word_heard_across_a_join_stays_on_one_side_of_the_cut(session, monkeypatch, cuts, heard, place):
+    """The recognizer's times are rough. With one edge on the far side of a join, the word came back with the whole cut inside
+    it: it was struck through although it is in the clip, and clicking it took the cut back."""
+    take = record(session, samples=tone(4.52, freq=100.0))      # crosses zero every 5 ms, so the cuts stay where they are put
+    for cut in cuts:
+        session.editor.set_selection(*cut)
+        session.editor.cut_selection()
+    monkeypatch.setattr(transcript, 'available', lambda python, model: True)
+    monkeypatch.setattr(transcript, 'suggest', lambda *a: {'text': 'word', 'words': [('word', *heard)]})
+    session.drafts.request(take)
+    session.tick()
+    (_, start, end), = take.meta['draft_words']
+    assert (start, end) == pytest.approx(place, abs=0.001)
+    assert not reading.word_is_cut(start, end, take.history.edits) and session.editor.restore_word(0) is False
 
 
 def test_the_words_are_saved_with_the_take(session, make_session):

@@ -230,6 +230,20 @@ def edited_to_master(elapsed, segments, rate):
     return segments[-1][1] / rate if segments else 0.0
 
 
+def word_to_master(start, end, segments, rate):
+    """Map a word heard in the edited clip back to the master timeline, as (start, end) inside the kept part that holds its
+    middle (ignores the join overlaps, as edited_to_master does). A recognizer's times are rough, so an edge can fall just
+    across a join. Mapped by itself it would land on the far side of the cut, and the word would have the cut inside it."""
+    middle = (start + end) / 2
+    first = last = begins = pos = 0.0
+    for a, b in segments:
+        first, last, begins = a / rate, b / rate, pos       # the kept part, and where it begins in the clip
+        pos += (b - a) / rate
+        if middle < pos:
+            break
+    return min(max(first + (start - begins), first), last), min(max(first + (end - begins), first), last)
+
+
 def master_to_edited(master_seconds, segments, rate):
     """Map a time on the master timeline to the edited clip. A point inside a cut starts at the next kept part."""
     pos = 0.0

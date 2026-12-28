@@ -115,8 +115,11 @@ class Drafts:
     @staticmethod
     def _on_master(words, segments, rate):
         """Words with times in the edited clip, as (word, start, end) with times on the master's timeline."""
-        return [(word, round(render.edited_to_master(start, segments, rate), 3), round(render.edited_to_master(end, segments, rate), 3))
-                for word, start, end in words or ()]
+        placed = []
+        for word, start, end in words or ():
+            start, end = render.word_to_master(start, end, segments, rate)
+            placed.append((word, round(start, 3), round(end, 3)))
+        return placed
 
     def receive(self, take, text, error, replace=False, request=None, tidied=False, words=None):
         """Apply a finished draft (or its error) to the take it was made for."""
