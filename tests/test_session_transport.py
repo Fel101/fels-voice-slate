@@ -1,7 +1,7 @@
 """Playback: the edited clip and the original, from the playhead, with pause, seek, loop, A/B and the join check."""
 import pytest
 
-from helpers import RATE, record
+from helpers import COUNT, RATE, counted, record
 from recorder.audio_io import Player
 
 
@@ -203,6 +203,23 @@ def test_opening_another_take_stops_playback(session, player, cut_take):
     assert session.transport.mode is None and not player.active
 
 
+def test_the_playhead_and_the_sound_agree_after_many_cuts(session, player):
+    """Each join overlaps its two sides by a crossfade. Not counted, the sound started late and the playhead ran behind it."""
+    take = record(session, samples=counted(12.0))
+    for i in range(10):
+        take.history.cut(0.5 + i, 1.0 + i)
+    session.editor.set_playhead(10.7)
+    assert session.transport.play(edited=True)
+    begin = played(player)[-1][1]
+    assert player.buffer[round(begin * RATE)] * COUNT == pytest.approx(10.7 * RATE, abs=1)
+    player.pos = begin + 0.5
+    assert player.buffer[round(player.pos * RATE)] * COUNT == pytest.approx(session.transport.head * RATE, abs=1)
+    session.transport.stop()
+    session.editor.set_playhead(9.8)                                    # inside the last cut: what follows it is played
+    session.transport.play(edited=True)
+    assert session.transport.head == pytest.approx(10.0, abs=0.001)
+
+
 # ---- seeking and looping ----------------------------------------------------------------------------------------------
 
 def test_seeking_while_playing_moves_the_sound_to_the_same_moment(session, player, cut_take):
@@ -291,7 +308,7 @@ def test_an_edit_made_while_the_edited_clip_plays_continues_with_the_new_render(
     session.tick()
     swaps = [e for e in player.log if e[0] == 'swap']
     assert swaps and swaps[-1][1] == pytest.approx(9 * RATE, abs=0.02 * RATE)   # minus the 10 ms join overlap
-    assert swaps[-1][2] == near(3.0)                 # still at master 4 s, which is now 3 s in
+    assert swaps[-1][2] == near(2.99)                # still at master 4 s, which is now 3 s in, less the overlap
 
 
 def test_many_edits_in_a_moment_are_heard_as_one_new_render(session, player, clock):

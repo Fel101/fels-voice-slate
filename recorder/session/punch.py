@@ -20,7 +20,7 @@ import numpy as np
 from .. import settings
 from ..core import analysis
 from ..core import punch as core
-from ..core.render import master_to_edited, segments_of
+from ..core.render import clip_parts, master_to_edited
 from ..i18n import tr
 
 PUNCH_KEYS = ('Ctrl+P', 'Ctrl+Shift+P')     # the second when the record key is the first, which 1.1 allowed
@@ -255,7 +255,7 @@ class Punch:
     @staticmethod
     def _before_join(take, at):
         """A moment a little before the join, on the new take's timeline, with the cuts before it counted out."""
-        segments = segments_of(take.mono, take.rate, take.history.edits)
+        segments = clip_parts(take.mono, take.rate, take.history)
         wanted = master_to_edited(at, segments, take.rate) - HEAR_JOIN_SECONDS
         place = 0.0
         for a, b in segments:

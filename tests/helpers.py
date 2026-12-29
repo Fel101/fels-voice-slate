@@ -43,6 +43,15 @@ def tone(seconds, freq=220.0, amp=0.3, rate=RATE):
     return (amp * np.sin(2 * np.pi * freq * t)).astype(np.float32)
 
 
+COUNT = 1 << 20
+
+
+def counted(seconds, rate=RATE):
+    """A recording in which every sample says where it is: sample i is i / COUNT. It never crosses zero, so cuts stay exactly
+    where they are put."""
+    return np.arange(int(round(seconds * rate)), dtype=np.float32) / COUNT
+
+
 class FakeCapture:
     """Stands in for a running Capture. The test decides how the device and the meter behave."""
 

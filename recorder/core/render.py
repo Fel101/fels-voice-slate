@@ -219,8 +219,25 @@ def segments_of(master, rate, edits):
     return ac.kept_segments(ac.cut_ranges(edits, rate, len(mono), mono), len(mono))
 
 
+def clip_parts(master, rate, recipe):
+    """What the edited clip plays, one after another, as sample ranges of the master: the kept stretches, each ending where the
+    next one starts to fade in. The maps below take these. A join overlaps its two sides, so the clip is shorter than its kept
+    stretches put together, and times worked out from those would run early by a crossfade for every cut."""
+    segments = segments_of(master, rate, recipe.edits)
+    parts = []
+    for segment, overlap in zip(segments, ac.join_overlaps(segments, rate, recipe.fade_ms)):
+        while overlap:                          # more than one part, when the last is shorter than the crossfade
+            a, b = parts.pop()
+            left = max(b - a - overlap, 0)
+            overlap -= b - a - left
+            if left:
+                parts.append((a, a + left))
+        parts.append(segment)
+    return parts
+
+
 def edited_to_master(elapsed, segments, rate):
-    """Map a time in the edited clip back to the master timeline (ignores the few-millisecond join overlaps)."""
+    """Map a time in the edited clip back to the master timeline. `segments` are the clip's parts (clip_parts)."""
     pos = 0.0
     for a, b in segments:
         length = (b - a) / rate
@@ -232,8 +249,8 @@ def edited_to_master(elapsed, segments, rate):
 
 def word_to_master(start, end, segments, rate):
     """Map a word heard in the edited clip back to the master timeline, as (start, end) inside the kept part that holds its
-    middle (ignores the join overlaps, as edited_to_master does). A recognizer's times are rough, so an edge can fall just
-    across a join. Mapped by itself it would land on the far side of the cut, and the word would have the cut inside it."""
+    middle. A recognizer's times are rough, so an edge can fall just across a join. Mapped by itself it would land on the far
+    side of the cut, and the word would have the cut inside it."""
     middle = (start + end) / 2
     first = last = begins = pos = 0.0
     for a, b in segments:
@@ -258,7 +275,7 @@ def master_to_edited(master_seconds, segments, rate):
 
 
 def join_positions(segments):
-    """Sample offsets in the edited clip where two kept stretches meet."""
+    """Sample offsets in the edited clip where a kept stretch gives way to the next, whose fade in starts there."""
     pos, joins = 0, []
     for a, b in segments[:-1]:
         pos += b - a

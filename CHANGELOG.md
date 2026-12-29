@@ -10,6 +10,10 @@ the project uses [Semantic Versioning](https://semver.org/).
 - **A word beside a cut is no longer struck through by mistake.** In the new draft transcript made after a cut, the word just
   before or after the cut could stand struck through under the waveform, although it was still in the clip. Clicking it then
   brought the cut part back instead of selecting the word.
+- **Words, playhead and sound stay together in a clip with many cuts.** The two sides of a cut overlap by the join fade, and that
+  was not counted, so times ran 10 ms early for every cut before them. After about five cuts, clicking a word could select the
+  sound beside it. The playhead also ran behind the sound, **Play** started a little late, and **Shorten pauses** and **Auto fix**
+  cut a little early. Clips you have kept do not change.
 
 ## [1.2.2] - 2026-12-27
 

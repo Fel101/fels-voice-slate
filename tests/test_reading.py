@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 import soundfile as sf
 
-from helpers import bursts, fill, record, settle, tone
+from helpers import bursts, counted, fill, record, settle
 from recorder import transcript
 from recorder.core import analysis, reading
 from recorder.session.workspace import reading_of
@@ -214,27 +214,19 @@ def test_the_times_of_words_come_back_on_the_masters_timeline(session, monkeypat
     monkeypatch.setattr(transcript, 'suggest', lambda *a: {'text': 'late', 'words': [('late', 5.0, 5.5)]})
     session.drafts.request(take)
     session.tick()
-    assert take.meta['draft_words'] == [('late', pytest.approx(7.0, abs=0.01), pytest.approx(7.5, abs=0.01))]
+    assert take.meta['draft_words'] == [('late', pytest.approx(7.01, abs=0.005), pytest.approx(7.51, abs=0.005))]
 
 
-ONE_CUT = [(1.90, 2.41)]                    # the edited clip has its join at 1.90 s
-TWO_CUTS = [(1.90, 2.41), (2.61, 3.00)]     # and here at 1.90 and 2.10 s, with 0.2 s kept between them
+# The two sides of a join overlap by 10 ms, so what follows each cut is heard 10 ms earlier than the cut alone would make it.
+ONE_CUT = [(1.90, 2.41)]                    # what was recorded at 2.41 s is heard from 1.89 s
+TWO_CUTS = [(1.90, 2.41), (2.61, 3.00)]     # and here what was recorded at 3.00 s from 2.08 s
 
 
-@pytest.mark.parametrize('cuts, heard, place', [
-    ([], (1.85, 2.20), (1.85, 2.20)),
-    (ONE_CUT, (1.50, 1.84), (1.50, 1.84)),
-    (ONE_CUT, (2.22, 2.60), (2.73, 3.11)),
-    (ONE_CUT, (1.85, 2.20), (2.41, 2.71)),
-    (ONE_CUT, (1.50, 1.95), (1.50, 1.90)),
-    (TWO_CUTS, (1.86, 2.13), (2.41, 2.61)),
-    (TWO_CUTS, (1.86, 2.50), (3.00, 3.40)),
-], ids=['nothing cut', 'before the join', 'after the join', 'after it, heard from before it', 'before it, heard past it',
-        'between two joins, heard past both', 'after two joins, heard from before both'])
-def test_a_word_heard_across_a_join_stays_on_one_side_of_the_cut(session, monkeypatch, cuts, heard, place):
-    """The recognizer's times are rough. With one edge on the far side of a join, the word came back with the whole cut inside
-    it: it was struck through although it is in the clip, and clicking it took the cut back."""
-    take = record(session, samples=tone(4.52, freq=100.0))      # crosses zero every 5 ms, so the cuts stay where they are put
+def drafted_word(session, monkeypatch, seconds, cuts, heard, fade_ms=10):
+    """Cut a take, and draft it with a recognizer that hears one word at `heard` in the clip. Returns the take and where the
+    word is then said to be in the recording."""
+    take = record(session, samples=counted(seconds))
+    session.editor.set_fade_ms(fade_ms)
     for cut in cuts:
         session.editor.set_selection(*cut)
         session.editor.cut_selection()
@@ -243,8 +235,34 @@ def test_a_word_heard_across_a_join_stays_on_one_side_of_the_cut(session, monkey
     session.drafts.request(take)
     session.tick()
     (_, start, end), = take.meta['draft_words']
+    return take, start, end
+
+
+@pytest.mark.parametrize('cuts, heard, place', [
+    ([], (1.85, 2.20), (1.85, 2.20)),
+    (ONE_CUT, (1.50, 1.84), (1.50, 1.84)),
+    (ONE_CUT, (2.22, 2.60), (2.74, 3.12)),
+    (ONE_CUT, (1.85, 2.20), (2.41, 2.72)),
+    (ONE_CUT, (1.50, 1.95), (1.50, 1.89)),
+    (TWO_CUTS, (1.86, 2.13), (2.41, 2.60)),
+    (TWO_CUTS, (1.86, 2.50), (3.00, 3.42)),
+], ids=['nothing cut', 'before the join', 'after the join', 'after it, heard from before it', 'before it, heard past it',
+        'between two joins, heard past both', 'after two joins, heard from before both'])
+def test_a_word_heard_across_a_join_stays_on_one_side_of_the_cut(session, monkeypatch, cuts, heard, place):
+    """The recognizer's times are rough. With one edge on the far side of a join, the word came back with the whole cut inside
+    it: it was struck through although it is in the clip, and clicking it took the cut back."""
+    take, start, end = drafted_word(session, monkeypatch, 4.52, cuts, heard)
     assert (start, end) == pytest.approx(place, abs=0.001)
     assert not reading.word_is_cut(start, end, take.history.edits) and session.editor.restore_word(0) is False
+
+
+@pytest.mark.parametrize('fade_ms', [0, 10, 50])
+def test_a_short_word_after_many_cuts_stays_beside_the_right_one(session, monkeypatch, fade_ms):
+    """Ten joins make the clip shorter by ten crossfades. Not counted, they put this word before the tenth cut."""
+    cuts = [(0.5 + i, 1.0 + i) for i in range(10)]
+    begins = 10.02 - 10 * 0.5 - 10 * fade_ms / 1000             # where the clip has what was recorded at 10.02 s
+    take, start, end = drafted_word(session, monkeypatch, 12.0, cuts, (begins, begins + 0.08), fade_ms)
+    assert (start, end) == pytest.approx((10.02, 10.10), abs=0.001)
 
 
 def test_the_words_are_saved_with_the_take(session, make_session):

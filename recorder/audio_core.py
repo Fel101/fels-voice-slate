@@ -235,6 +235,18 @@ def kept_segments(ranges, n):
     return segments
 
 
+def join_overlaps(segments, rate, fade_ms=DEFAULT_FADE_MS):
+    """How many samples each kept segment shares with what comes before it in the edited clip: the crossfade, or less where a side
+    is too short for it. The first shares none."""
+    fade = int(round(min(max(float(fade_ms), 0.0), MAX_FADE_MS) / 1000.0 * rate))
+    overlaps, length = [], 0
+    for a, b in segments:
+        k = min(fade, length // 2, (b - a) // 2)
+        overlaps.append(k)
+        length += b - a - k
+    return overlaps
+
+
 def render(x, rate, edits=(), fade_ms=DEFAULT_FADE_MS, snap_to=None):
     """Master samples plus cuts -> edited samples in the same channel layout. Each join is a short crossfade.
 
@@ -250,11 +262,9 @@ def render(x, rate, edits=(), fade_ms=DEFAULT_FADE_MS, snap_to=None):
     segments = kept_segments(ranges, n)
     if not segments:
         raise ValueError('A cut cannot remove the whole clip')
-    fade = int(round(min(max(float(fade_ms), 0.0), MAX_FADE_MS) / 1000.0 * rate))
     pieces = [x[a:b] for a, b in segments]
     result = pieces[0].copy()
-    for nxt in pieces[1:]:
-        k = min(fade, len(result) // 2, len(nxt) // 2)
+    for nxt, k in zip(pieces[1:], join_overlaps(segments, rate, fade_ms)[1:]):
         if k < 1:
             result = np.concatenate([result, nxt])
             continue

@@ -91,6 +91,11 @@ resampling to the rate of the take's purpose for export, and the limiter once mo
 peak over the ceiling (`render.finish`). Each stage is cached by what decides its output, so moving the level slider does not run
 FFmpeg again.
 
+The two sides of a join overlap by the join fade, so a clip is shorter than its kept stretches put together.
+`audio_core.join_overlaps` says by how much, for the render and for `render.clip_parts`, which lists what the clip plays with each
+stretch ending where the next one fades in. Everything that turns a time in the clip into one in the original, or back, takes
+that list (`edited_to_master`, `master_to_edited`, `word_to_master`, `join_positions`), so a long row of cuts adds up to no error.
+
 `clean.denoise` keeps the clip in step: afftdn holds the audio back and its output is only as long as its input, so the
 delay is measured (once for each FFmpeg and sample rate, on a burst of noise) and taken out, and the input is padded so the
 end of the clip gets through.
