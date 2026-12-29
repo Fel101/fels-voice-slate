@@ -137,9 +137,11 @@ audio and of what was worked out from it. The take in front (`in_use`) and a tak
 go. Another thread can let a take go at any moment, so code that reads `take.cache` for something made from the audio reads it once.
 
 The list of takes (`ui/library.py`) is a `QListView` over a model, drawn by a delegate, so only the rows on screen cost anything.
-`Measurements.thumbnail` works out the outline of a row in the background the first time it is drawn. What it shows is
-`library.arrange`: the takes, newest first as the workspace holds them, narrowed by the filter words and by the choice above
-the list, in the order chosen there. It reads only what the takes already hold, never their audio.
+`Measurements.thumbnail` works out the outline of a row in the background the first time it is drawn. The delegate stretches it
+until its loudest sample fills the small picture, but not that of a take with nothing above -26 dBFS (`OUTLINE_FULL`): it holds no
+voice yet, and the noise of the room stays a thin line. What the list shows is `library.arrange`: the takes, newest first as the
+workspace holds them, narrowed by the filter words and by the choice above the list, in the order chosen there. It reads only
+what the takes already hold, never their audio.
 The totals beside **Takes** work the same way: `take.kept_seconds` is the kept clip's length as its sidecar says (read
 when the list loads and set at Keep), and `take.clip_seconds` is the original less its cuts, from the recipe and the
 frame count. `manifest.tally` adds up what an export would hold from the sidecars alone, without the SHA-256 check.

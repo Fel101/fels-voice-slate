@@ -32,6 +32,9 @@ EMPTY_TEXT = 'No takes yet.\nPress Record, or import a recording.'
 OUT_OF_REACH_TEXT = 'Your recordings folder cannot be reached, so its takes cannot be shown.'
 ROW_HEIGHT = 74
 ROW_GAP = 4                     # on every side of a row, so 8 pixels between two rows
+OUTLINE_REACH = 21.0            # the loudest bar of a take's outline goes this far above and below the middle,
+OUTLINE_LEAST = 0.7             # and a bar without any sound this far, so that silence is a thin line
+OUTLINE_FULL = 0.05             # -26 dBFS: a take with nothing louder holds no voice yet, or far too quiet a one, and stays small
 ROW_ROLE = Qt.ItemDataRole.UserRole
 
 Row = namedtuple('Row', 'take title sub status tip named opened live reading')    # reading: None, 0 or how many differ
@@ -247,10 +250,10 @@ class TakeDelegate(QStyledItemDelegate):
             hi, lo = outline
             xs = thumb.left() + 3 + np.arange(len(hi)) * (thumb.width() - 6) / len(hi)
             mid = thumb.center().y()
-            fit = 21.0 / max(float(np.max(np.abs(hi))), float(np.max(np.abs(lo))), 1e-3)
+            fit = OUTLINE_REACH / max(float(np.max(np.abs(hi))), float(np.max(np.abs(lo))), OUTLINE_FULL)
             p.setPen(QPen(color('accent', 220 if selected else 160), 1.2))
             for x, top, bottom in zip(xs.tolist(), hi.tolist(), lo.tolist()):
-                p.drawLine(QPointF(x, mid - max(top, 0.01) * fit), QPointF(x, mid - min(bottom, -0.01) * fit))
+                p.drawLine(QPointF(x, mid - max(top * fit, OUTLINE_LEAST)), QPointF(x, mid - min(bottom * fit, -OUTLINE_LEAST)))
         room = width - 134
         title_font, sub_font = theme.ui_font(13, QFont.Weight.DemiBold), theme.ui_font(11)
         p.setFont(title_font)

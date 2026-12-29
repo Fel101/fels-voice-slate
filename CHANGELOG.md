@@ -14,6 +14,9 @@ the project uses [Semantic Versioning](https://semver.org/).
   was not counted, so times ran 10 ms early for every cut before them. After about five cuts, clicking a word could select the
   sound beside it. The playhead also ran behind the sound, **Play** started a little late, and **Shorten pauses** and **Auto fix**
   cut a little early. Clips you have kept do not change.
+- **A quiet room no longer covers the list of takes.** While you recorded, the small waveform in the list was drawn far too tall
+  until your first word, as a block over the takes around it. It is now a thin line. The small waveform of a take with a very quiet
+  voice was a solid bar. It now has the shape of the voice, and stays small.
 
 ## [1.2.2] - 2026-12-27
 
