@@ -62,7 +62,7 @@ class WordStrip(QTextBrowser):
         edits = take.history.edits
         cut = [i for i, (_, start, end) in enumerate(words) if word_is_cut(start, end, edits)]
         chosen = self._chosen()
-        drawn = (take.id, len(words), words[0], words[-1], tuple(cut), tuple(sorted(chosen)))
+        drawn = (take.id, tuple(word for word, _, _ in words), tuple(cut), tuple(sorted(chosen)))
         if drawn == self._drawn:
             return
         self._drawn = drawn

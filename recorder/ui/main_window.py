@@ -463,8 +463,8 @@ class MainWindow(QMainWindow):
         if not take.history.cuts:                   # all of it: no need for its mono mix, which takes a while on a long take
             self._edited_seconds = take.seconds
             return
-        segments = render.segments_of(take.mono, take.rate, take.history.edits)
-        self._edited_seconds = sum(b - a for a, b in segments) / take.rate
+        parts = render.clip_parts(take.mono, take.rate, take.history)
+        self._edited_seconds = sum(b - a for a, b in parts) / take.rate
 
     def _repaint_timelines(self):
         panel = self.editor_panel

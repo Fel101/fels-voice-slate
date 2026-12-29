@@ -18,6 +18,7 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 import ui_helpers  # noqa: E402
 from helpers import RATE, fill, finish_batch, record, speech  # noqa: E402
 from recorder import audio_import, clean, settings  # noqa: E402
+from recorder.core import render  # noqa: E402
 from recorder.ui.editor_panel import EditorPanel  # noqa: E402
 from recorder.ui.inspector import Inspector  # noqa: E402
 from recorder.ui.widgets import Menu  # noqa: E402
@@ -78,7 +79,18 @@ def test_the_clock_shows_the_edited_length_after_a_cut(window, session):
     session.editor.cut_selection()
     window.flush()
     assert window.topbar.clock.text() == '00:00.000'
-    assert 'after cuts' in window.topbar.sub.text() and '00:10.000' in window.topbar.sub.text()
+    # The two sides of the join share 10 ms, in the clip as in the length shown.
+    assert 'after cuts' in window.topbar.sub.text() and '00:09.990' in window.topbar.sub.text()
+
+
+def test_the_edited_length_is_that_of_the_clip_after_many_cuts(window, session):
+    take = record(session, 12.0)
+    for start in range(1, 11):
+        session.editor.set_selection(start, start + 0.4)
+        session.editor.cut_selection()
+    window.flush()
+    clip = render.process(take.samples, take.rate, take.history)
+    assert window._edited_seconds == pytest.approx(len(clip) / take.rate, abs=1e-6)
 
 
 def test_the_status_line_shows_the_latest_status(window, session):

@@ -9,6 +9,7 @@ import soundfile as sf
 
 from helpers import RATE, fill, record, speech
 from recorder import manifest
+from recorder.core import render
 from recorder.session.workspace import kept_total, length_total
 from recorder.store import Library, Take
 
@@ -79,8 +80,15 @@ def test_a_take_not_kept_is_its_original_less_its_cuts():
     take.history._states[0]['edits'] = [{'op': 'cut', 'start_seconds': 2.0, 'end_seconds': 4.5},
                                         {'op': 'cut', 'start_seconds': 4.0, 'end_seconds': 5.0},       # overlaps the first
                                         {'op': 'fade_in', 'start_seconds': 0.0, 'end_seconds': 1.0}]   # not a cut
-    assert take.clip_seconds == pytest.approx(9.0, abs=0.001)
-    assert length_total([take, Take(source='mic', samples=speech(3.0), rate=RATE)]) == (2, pytest.approx(12.0, abs=0.001))
+    assert take.clip_seconds == pytest.approx(8.99, abs=0.001)                    # the two sides of the join share 10 ms
+    assert length_total([take, Take(source='mic', samples=speech(3.0), rate=RATE)]) == (2, pytest.approx(11.99, abs=0.001))
+
+
+def test_a_take_with_many_cuts_is_as_long_as_the_clip_it_makes():
+    take = Take(source='mic', samples=speech(30.0), rate=RATE)
+    take.history._states[0]['edits'] = [{'op': 'cut', 'start_seconds': at, 'end_seconds': at + 0.5} for at in range(1, 29)]
+    clip = render.process(take.samples, take.rate, take.history)
+    assert take.clip_seconds == pytest.approx(len(clip) / take.rate, abs=0.03)    # 28 joins share 0.28 s
 
 
 def test_a_kept_clip_changed_since_is_counted_as_it_is_now_when_selected(session):
