@@ -24,6 +24,12 @@ file that records what is in the clip and how it can be used.
 > **Record only voices you own or have permission to use.** The app will not keep a clip until you confirm that, and
 > [Responsible use](docs/responsible-use.md) explains what it means and why it asks.
 
+Two minutes with sound: the program itself, filmed while a script drives it through a session. The microphone is a stand-in that
+plays a voice into the takes. Wren narrates and Mira is the voice being recorded; both were designed in [Fel's Voice
+Lab](https://github.com/Fel101/fels-voice-lab) from written descriptions, so no person's recording is in it.
+
+https://github.com/user-attachments/assets/b77a13c0-1681-4b5f-b305-0120dfab92eb
+
 ## What it does
 
 - **Three purposes.** A *Reference* is 6 to 40 seconds at 24 kHz, a *Sentence* is 1 to 15 seconds for a dataset or voice
