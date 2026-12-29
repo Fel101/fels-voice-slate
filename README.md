@@ -3,6 +3,9 @@
 Record, tidy and document clean voice clips on Windows. Each clip is saved with its transcript, where it came from, and
 what it may be used for, written next to the audio.
 
+**[Get it from the Microsoft Store](https://apps.microsoft.com/detail/9nm7dgzppvts)** ·
+[Download the installer](https://github.com/Fel101/fels-voice-slate/releases/latest) · [How to install it](#install)
+
 ![Voice Slate: a take with its waveform, spectrogram and the Clip tab](docs/images/edit.png)
 
 > **Part of Fel's Studio.** Four free apps run on your own PC and work together. [Voice Slate][slate] records voices with
@@ -104,7 +107,11 @@ https://github.com/user-attachments/assets/b77a13c0-1681-4b5f-b305-0120dfab92eb
 You need 64-bit **Windows**. It is developed and tested on Windows 11; Windows 10 has not been tested. A microphone is needed
 to record; importing audio files works without one.
 
-**The installer needs nothing else.** Download `Fels-Voice-Slate-<version>-Setup.exe` from the
+**The easiest way is the [Microsoft Store](https://apps.microsoft.com/detail/9nm7dgzppvts).** Windows installs Voice Slate from there
+without a warning and keeps it up to date. It brings the recognizer for draft transcripts with it, so only a speech model is
+downloaded, when you ask for one. Removing it under Windows' *Installed apps* leaves your recordings where they are.
+
+**Or use the installer, which needs nothing else.** Download `Fels-Voice-Slate-<version>-Setup.exe` from the
 [latest release](https://github.com/Fel101/fels-voice-slate/releases/latest) and run it. It brings its own private copy of
 Python, installs for you alone, asks for no administrator rights, and puts Voice Slate in the Start menu. The installer is
 not signed, so Windows SmartScreen may say *Windows protected your PC*: choose **More info**, then **Run anyway**. You can
@@ -165,6 +172,7 @@ Your recordings are safe when you update: they are in your own folder, not in th
 In the gear menu, choose **Help → Check for updates**. Voice Slate shows the version you're running and opens the releases
 page in your browser, where you can see the newest version. Voice Slate itself makes no network connection.
 
+- **If it came from the Microsoft Store**, Windows updates it by itself, and **Check for updates** opens the Store instead.
 - **If you used the installer**, run the new one. It asks you to close Voice Slate if it is open, and your recordings, settings
   and speech model stay as they are.
 - **If you cloned it with Git**, close Voice Slate, run `git pull` in the program folder, and run `setup.bat` again.
