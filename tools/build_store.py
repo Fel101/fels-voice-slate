@@ -26,7 +26,7 @@ import build_installer as base
 ROOT = base.ROOT
 MANIFEST = ROOT / 'installer' / 'AppxManifest.xml'
 KITS = Path(os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)')) / 'Windows Kits' / '10' / 'bin'
-NAME, PUBLISHER, PUBLISHER_NAME = 'Fel101.VoiceSlate', 'CN=Fel101', 'Fel101'            # stand-ins until the name is reserved
+NAME, PUBLISHER, PUBLISHER_NAME = 'Fel101.VoiceSlate', 'CN=Fel101', 'Fel101'            # stand-ins: a package for the Store takes the real ones
 UNSIGNED = 'OID.2.25.311729368913984317654407730594956997722=1'      # what marks a package that may be installed unsigned
 # `python -m recorder` finds the program beside the python folder, whatever folder Windows starts it in.
 PATH_FILE, PATH_LINE = 'voice-slate.pth', '..\\..\\..\n'

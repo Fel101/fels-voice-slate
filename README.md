@@ -73,6 +73,9 @@ https://github.com/user-attachments/assets/b77a13c0-1681-4b5f-b305-0120dfab92eb
 - **Keep** only when the clip is ready: it needs a transcript, the origin of the recording, the allowed use, and your
   confirmation that you have the right to use the voice. Keep writes the mono WAV and a sidecar JSON file. A speaker's signed
   release can be kept with their clips, with the date it runs out.
+- **Take a permission back.** When a speaker changes their mind, [withdraw it](docs/user-guide.md#taking-a-permission-back) for one
+  clip, several, or everything they have kept. Those clips are then no longer sent to Voice Lab, exported, copied or dragged out.
+  What has already left the program is not reached.
 - **Name and find takes.** Give a take a label, rename a speaker, and filter the list of takes by the words in their
   labels, transcripts and notes. A take recorded under the wrong speaker can be moved to the right one.
 - **Share.** Drag a kept clip into Explorer or another program, save a copy as WAV, FLAC, MP3 or Ogg at 16 to 48 kHz, export

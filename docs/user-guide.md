@@ -15,7 +15,8 @@ This guide goes through Voice Slate from the first start to a kept clip. For ins
 
 ## Starting
 
-Start Voice Slate from its **icon**. The installer puts one in the Start menu, and offers one on the desktop. In a copy of the
+Start Voice Slate from its **icon**. The Microsoft Store and the installer put one in the Start menu, and the installer offers one on
+the desktop. In a copy of the
 source, `setup.bat` makes one in the program folder (*Fel's Voice Slate*) and offers one on your desktop. To make one later, run `.venv\Scripts\python -m recorder --shortcut folder` in the program folder (or
 `--shortcut` for the desktop, `--shortcut start-menu` for the Start menu). The icon opens the program with no console
 window, and only one copy runs at a time: click it again and the window that is already open comes forward. An icon is a
@@ -809,7 +810,8 @@ links to the Fel's Studio apps in your browser.
 ![The About dialog](images/about.png)
 
 **Help → Check for updates** shows the installed version and opens the Voice Slate releases page in your browser.
-Voice Slate itself makes no network connection.
+Voice Slate itself makes no network connection. The version from the Microsoft Store opens the Store's updates page instead, and
+Windows updates it by itself.
 
 ## Using it without a mouse, and with a screen reader
 
@@ -857,7 +859,8 @@ is not there, it may have stopped without closing: end the `pythonw.exe` process
 `.venv\Scripts\python -m pip install -r requirements.txt`. If you used the installer, run it again.
 
 **Windows says it protected my PC when I run the installer.** The installer has no paid signature, so SmartScreen does not know
-it yet. Choose **More info**, then **Run anyway**. If you would rather not, a copy of the source does the same job.
+it yet. Choose **More info**, then **Run anyway**. If you would rather not, the version from the
+[Microsoft Store](https://apps.microsoft.com/detail/9nm7dgzppvts) has no such warning.
 
 **The status line says "Could not list devices: cannot load library ... error 0xce".** The program's folder is too deep.
 Windows limits a file's full path to 260 characters, and the audio library sits about 80 characters inside the folder.

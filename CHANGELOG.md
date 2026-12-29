@@ -5,6 +5,13 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.3] - 2026-12-29
+
+**Coming from 1.2.0 on GitHub?** You also get what 1.2.2 brought, which came out only in the
+[Microsoft Store](https://apps.microsoft.com/detail/9nm7dgzppvts): the gear menu fits on a laptop screen, the Script tab no longer squeezes
+the Keep card, and the bottom line no longer says that something is playing when it has ended. The [changelog](CHANGELOG.md) has
+the details.
+
 ### Fixed
 
 - **A word beside a cut is no longer struck through by mistake.** In the new draft transcript made after a cut, the word just
@@ -17,10 +24,15 @@ the project uses [Semantic Versioning](https://semver.org/).
 - **A quiet room no longer covers the list of takes.** While you recorded, the small waveform in the list was drawn far too tall
   until your first word, as a block over the takes around it. It is now a thin line. The small waveform of a take with a very quiet
   voice was a solid bar. It now has the shape of the voice, and stays small.
+- **The words under the waveform follow every new draft.** When a new draft transcript had another word only in the middle, the old
+  word stayed on screen. The transcript itself was right.
+- **The length after cuts is the clip's own.** The title line, and the total of the takes you selected, showed 10 ms too much for
+  every cut.
 
 ## [1.2.2] - 2026-12-27
 
-There was no release 1.2.1: that number went to a package that was tried and replaced before it came out.
+This version came out only in the Microsoft Store. There was no release 1.2.1: that number went to a package that was tried and
+replaced before it came out.
 
 ### Added
 
@@ -610,7 +622,10 @@ The first public release.
 - The limiter's ceiling also holds for the saved 24 kHz file: resampling can push a peak over it, so the limiter runs
   once more after resampling.
 
-[Unreleased]: ../../compare/v1.1.0...HEAD
+[Unreleased]: ../../compare/v1.2.3...HEAD
+[1.2.3]: ../../compare/v1.2.0...v1.2.3
+[1.2.2]: ../../compare/v1.2.0...8ac24d1
+[1.2.0]: ../../compare/v1.1.0...v1.2.0
 [1.1.0]: ../../compare/v1.0.1...v1.1.0
 [1.0.1]: ../../compare/v1.0.0...v1.0.1
 [1.0.0]: ../../compare/v0.7.0...v1.0.0
