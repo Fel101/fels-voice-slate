@@ -95,7 +95,7 @@ def test_looking_for_voice_lab_never_makes_the_folder_the_apps_share(package, mo
     """Windows would make a private one for the package, and Voice Lab's own would be out of reach from then on."""
     from recorder import handoff
 
-    monkeypatch.delenv('FELS_SUITE_DIR')
+    monkeypatch.delenv('FELS_SUITE_DIR', raising=False)
     local = package.data.parents[3]
     local.mkdir()
     assert not handoff.inbox_exists(package.folder.parent / 'clips')
