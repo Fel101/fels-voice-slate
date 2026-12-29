@@ -1,10 +1,11 @@
 import numpy as np
 import pytest
 
-from helpers import RATE, speech, tone
+from helpers import COUNT, RATE, counted, speech, tone
 from recorder import audio_core as ac
 from recorder.core import render
 from recorder.core.edits import History
+from recorder.core.reading import word_is_cut
 
 
 # ---- region operations ------------------------------------------------------------------------------------------------
@@ -247,6 +248,32 @@ def test_edited_time_maps_back_to_the_master_timeline():
     assert render.edited_to_master(1.0, [], RATE) == 0.0
 
 
+def test_a_word_maps_into_the_kept_part_that_holds_its_middle():
+    segments = [(0, 91200), (115680, 216960)]               # 1.90 to 2.41 s is cut, and the recording is 4.52 s long
+    to_master = render.word_to_master
+    assert to_master(1.50, 1.84, segments, RATE) == pytest.approx((1.50, 1.84))
+    assert to_master(1.85, 2.20, segments, RATE) == pytest.approx((2.41, 2.71))      # its start is before the join
+    assert to_master(1.60, 1.95, segments, RATE) == pytest.approx((1.60, 1.90))      # its end is after the join
+    assert to_master(1.60, 1.90, segments, RATE) == pytest.approx((1.60, 1.90))      # and right on it
+    assert to_master(2.22, 2.60, segments, RATE) == pytest.approx((2.73, 3.11))
+    assert to_master(3.80, 4.20, segments, RATE) == pytest.approx((4.31, 4.52))      # it ends after the clip does
+    assert to_master(9.00, 9.50, segments, RATE) == pytest.approx((4.52, 4.52))
+    assert to_master(1.00, 1.50, [], RATE) == (0.0, 0.0)
+
+
+def test_no_word_heard_in_the_clip_maps_into_a_cut():
+    """Wherever the recognizer puts a word, it was heard, so it is in the clip. The cuts move to zero crossings, so the kept
+    parts differ a little from the times in the recipe."""
+    x = speech(6.0)
+    h = cut_only(x, (0.0, 0.503), (1.111, 1.702), (1.854, 2.408), (4.001, 4.777), (5.5, 6.0))
+    parts = render.clip_parts(x, RATE, h)
+    clip = sum(b - a for a, b in parts) / RATE
+    for length in (0.04, 0.3, 1.1):
+        for start in np.arange(0.0, clip - length, 0.007):
+            place = render.word_to_master(start, start + length, parts, RATE)
+            assert not word_is_cut(*place, h.edits), (start, length, place)
+
+
 def test_master_time_maps_onto_the_edited_timeline():
     segments = [(0, 2 * RATE), (5 * RATE, 9 * RATE)]       # cuts at 2 to 5 s and 9 to 10 s
     to_edited = render.master_to_edited
@@ -263,3 +290,38 @@ def test_segments_and_joins_follow_the_cuts():
     assert len(segments) == 2 and segments[0][0] == 0
     assert render.join_positions(segments) == [segments[0][1] - segments[0][0]]
     assert render.join_positions([(0, 10)]) == []
+
+
+MANY_CUTS = [(0.3 + i, 0.8 + i) for i in range(9)]
+SLIVER = [(1.0, 2.0), (2.005, 3.0), (3.2, 4.0)]             # 5 ms kept between two cuts: less than a long crossfade
+
+
+@pytest.mark.parametrize('fade_ms', [0, 10, 50])
+@pytest.mark.parametrize('cuts', [[], [(2.0, 5.0)], [(0.0, 1.0), (9.0, 10.0)], MANY_CUTS, SLIVER],
+                         ids=['none', 'one', 'both ends', 'many', 'a sliver kept'])
+def test_every_moment_of_the_clip_maps_to_the_sound_that_is_in_it(cuts, fade_ms):
+    """Each join overlaps its two sides. Without counting that, times ran early by one crossfade for every cut before them."""
+    x = counted(10.0)
+    h = cut_only(x, *cuts)
+    h.set_fade_ms(fade_ms)
+    clip, parts = render.process(x, RATE, h), render.clip_parts(x, RATE, h)
+    assert sum(b - a for a, b in parts) == len(clip)
+    joins = render.join_positions(parts)
+    fade = fade_ms * RATE // 1000
+    clear = [i for i in range(0, len(clip), 97) if not any(join <= i < join + fade for join in joins)]
+    assert len(clear) > 1000
+    for i in clear:
+        place = render.edited_to_master(i / RATE, parts, RATE)
+        assert place * RATE == pytest.approx(clip[i] * COUNT, abs=0.01)
+        assert render.master_to_edited(place, parts, RATE) * RATE == pytest.approx(i, abs=0.01)
+
+
+def test_time_never_runs_backwards_across_a_join():
+    x = counted(10.0)
+    for cuts in (MANY_CUTS, SLIVER):
+        h = cut_only(x, *cuts)
+        h.set_fade_ms(50)
+        parts = render.clip_parts(x, RATE, h)
+        moments = np.arange(0.0, 10.0, 0.001)
+        assert np.all(np.diff([render.master_to_edited(t, parts, RATE) for t in moments]) >= -1e-9)
+        assert np.all(np.diff([render.edited_to_master(t, parts, RATE) for t in moments]) >= -1e-9)

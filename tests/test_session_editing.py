@@ -340,6 +340,22 @@ def test_shorten_pauses_after_a_cut_still_lands_on_master_time(session, gappy):
     assert 3.0 < cut['start_seconds'] < cut['end_seconds'] < 6.0     # in master seconds, not edited-clip seconds
 
 
+def test_shorten_pauses_after_many_cuts_takes_the_same_part_of_the_pause(session):
+    x = bursts(16.0, [(0.0, 10.5), (13.5, 16.0)], amp=0.14)
+    record(session, samples=x)
+    session.editor.shorten_pauses(keep_seconds=0.5)
+    alone = session.current.history.edits[-1]
+    take = record(session, samples=x)
+    session.editor.set_fade_ms(20)
+    for i in range(10):
+        take.history.cut(0.5 + i, 1.0 + i)
+    session.editor.shorten_pauses(keep_seconds=0.5)
+    after = take.history.edits[-1]
+    assert len(take.history.edits) == 11
+    assert after['start_seconds'] == pytest.approx(alone['start_seconds'], abs=0.04)
+    assert after['end_seconds'] == pytest.approx(alone['end_seconds'], abs=0.04)
+
+
 def test_shorten_pauses_says_when_no_pause_is_long_enough(session):
     record(session, samples=bursts(5.0, [(0.0, 2.0), (2.3, 5.0)], amp=0.14))
     session.editor.shorten_pauses(keep_seconds=0.5)

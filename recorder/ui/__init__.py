@@ -8,7 +8,9 @@ def _taskbar_identity():
     try:
         import ctypes
 
-        from .. import settings
+        from .. import settings, store_app
+        if store_app.packaged():
+            return                              # Windows gives a program from the Microsoft Store its own
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(settings.APP_ID)
     except (AttributeError, OSError, ImportError):
         pass

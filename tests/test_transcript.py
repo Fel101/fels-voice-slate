@@ -20,6 +20,26 @@ def recognizer(tmp_path):
     return python, model
 
 
+def test_a_recognizer_without_pyav_is_handed_the_clip_and_not_its_file(tmp_path, monkeypatch):
+    """The version from the Microsoft Store has an empty module in PyAV's place, so the worker reads the WAV file itself."""
+    import soundfile as sf
+
+    heard = []
+    monkeypatch.setattr(asr_worker, 'transcribe', lambda model, audio, language, filtered: heard.append(audio) or (
+        'Words.', [], types.SimpleNamespace(language='en', language_probability=1.0, duration=1.0)))
+    tone = np.sin(2 * np.pi * 440 * np.arange(24000) / 24000).astype('float32') * 0.5
+    clip = tmp_path / 'clip.wav'
+    sf.write(clip, tone, 24000, subtype='PCM_16')
+    monkeypatch.setitem(sys.modules, 'av', types.SimpleNamespace(open=None))
+    asr_worker.answer(None, clip, 'en')
+    monkeypatch.setitem(sys.modules, 'av', types.ModuleType('av'))
+    asr_worker.answer(None, clip, 'en')
+    named, samples = heard
+    expected = np.sin(2 * np.pi * 440 * np.arange(16000) / 16000) * 0.5
+    assert named == clip and samples.dtype == np.float32 and len(samples) == 16000
+    assert np.abs(samples - expected)[200:-200].max() < 0.01
+
+
 def test_the_drafts_are_unavailable_until_both_settings_point_at_something(tmp_path, recognizer):
     python, model = recognizer
     assert transcript.available(python, model) is True

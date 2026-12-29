@@ -23,6 +23,16 @@ def register_fonts():
             QFontDatabase.addApplicationFont(str(folder / name))
 
 
+def names_in(menu):
+    """What a menu lists, with '' for a line between groups."""
+    return [action.text() for action in menu.actions()]
+
+
+def gear_menu(window, name):
+    """The menu called `name` inside the gear menu."""
+    return next(action.menu() for action in window.topbar.menu.actions() if action.menu() and action.text() == name)
+
+
 def pump(app, rounds=3):
     for _ in range(rounds):
         app.processEvents()

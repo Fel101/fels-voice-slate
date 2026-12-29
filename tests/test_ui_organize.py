@@ -7,6 +7,7 @@ from PySide6.QtGui import QFont, QFontMetrics  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
 from helpers import record  # noqa: E402
+from ui_helpers import gear_menu, names_in  # noqa: E402
 from recorder import store  # noqa: E402
 from recorder.ui import theme  # noqa: E402
 from recorder.ui.actions import SPEC  # noqa: E402
@@ -190,9 +191,9 @@ def test_right_clicking_the_speaker_list_offers_rename_and_new(window, session, 
     assert window.library.speakers.currentText() == 'Sam Rivera'
 
 
-def test_the_gear_menu_lists_rename_speaker_next_to_new_speaker(window):
-    names = [a.text() for a in window.topbar.menu.actions() if a.text()]
-    assert names.index('Rename speaker...') == names.index('New speaker...') + 1
+def test_the_gear_menu_has_the_speaker_commands_in_a_menu_of_their_own(window):
+    assert names_in(gear_menu(window, 'Speaker')) == ['New speaker...', 'Rename speaker...', 'Speaker details...', '',
+                                                      "Withdraw this speaker's permission...", 'Delete speaker...']
 
 
 def test_the_rename_commands_are_off_while_recording(window, session, open_fake):

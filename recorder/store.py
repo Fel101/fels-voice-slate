@@ -409,13 +409,16 @@ class Take:
 
     @property
     def clip_seconds(self):
-        """How long the clip is: the kept clip while the take is as it was kept, else the original less its cuts. Worked out
-        from what the take holds, with no audio read, so the cuts are not snapped to zero crossings: it can be a few
-        milliseconds out, which a total in seconds does not show."""
+        """How long the clip is: the kept clip while the take is as it was kept, else the original less its cuts and what the
+        joins share. Worked out from what the take holds, with no audio read, so the cuts are not snapped to zero crossings:
+        it can be a few milliseconds out, which a total in seconds does not show."""
         if self.kept and self.kept_seconds is not None and not self.changed:
             return self.kept_seconds
-        cut = sum(b - a for a, b in ac.cut_ranges(self.history.edits, self.rate, self.frames)) if self.rate else 0
-        return (self.frames - cut) / self.rate if self.rate else 0.0
+        if not self.rate:
+            return 0.0
+        segments = ac.kept_segments(ac.cut_ranges(self.history.edits, self.rate, self.frames), self.frames)
+        shared = sum(ac.join_overlaps(segments, self.rate, self.history.fade_ms))
+        return (sum(b - a for a, b in segments) - shared) / self.rate
 
     @property
     def purpose(self):

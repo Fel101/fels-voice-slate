@@ -30,6 +30,7 @@ class Transport:
         self.looping = False
         self._segments = None
         self._rate = 0
+        self._said = None               # the line about what is playing, to take away when it no longer is
         bus.listen(self._heard)
 
     def _heard(self, topic, payload):
@@ -72,7 +73,7 @@ class Transport:
     def _buffer(self, take, mode):
         if mode == 'edited':
             return (self.workspace.lib.process_native(take),
-                    render.segments_of(take.mono, take.rate, take.history.edits))
+                    render.clip_parts(take.mono, take.rate, take.history))
         return take.mono, None
 
     def _to_buffer_time(self, master_seconds):
@@ -114,6 +115,7 @@ class Transport:
             return False
         self.bus.status('Playing the edited clip from the playhead. The playhead follows it.' if mode == 'edited'
                         else 'Playing the original from the playhead.')
+        self._said = self.bus.status_text
         self.say_where_it_plays()
         self.bus.notify('transport')
         return True
@@ -149,11 +151,15 @@ class Transport:
     def pause(self):
         if self.playing:
             self.player.pause()
+            if self._says_playing():
+                self.bus.status('Paused.')
             self.bus.notify('transport')
 
     def resume(self):
         if self.paused:
             self.player.resume()
+            if self._said is not None and self.bus.status_text == 'Paused.':
+                self.bus.status(self._said)
             self.bus.notify('transport')
 
     def stop(self):
@@ -163,7 +169,14 @@ class Transport:
         self.player.stop()
         self.mode = None
         self._stale_since = None
+        if self._says_playing() or self.bus.status_text == 'Paused.':
+            self.bus.status('Ready.')
+        self._said = None
         self.bus.notify('transport')
+
+    def _says_playing(self):
+        """Whether the status line still says what is playing. Anything said since then stays."""
+        return self._said is not None and self.bus.status_text == self._said
 
     def seek(self, master_seconds):
         """Move the playhead; if something is playing or paused, move the sound with it."""
@@ -210,6 +223,7 @@ class Transport:
         self.player.swap(data, take.rate, self._to_buffer_time(moment))
         self.player.set_loop(self._loop_range())
         self.bus.status('Playing the edited clip.' if mode == 'edited' else 'Playing the original.')
+        self._said = self.bus.status_text
         self.bus.notify('transport')
 
     def _refresh_edited(self):
@@ -238,7 +252,7 @@ class Transport:
         except CleanError as e:
             self.bus.status(str(e))
             return False
-        joins = render.join_positions(render.segments_of(take.mono, take.rate, take.history.edits))
+        joins = render.join_positions(render.clip_parts(take.mono, take.rate, take.history))
         if not joins:
             return False
         gap = np.zeros(int(0.5 * take.rate), dtype=np.float32)
@@ -249,6 +263,7 @@ class Transport:
         if not self._start(np.concatenate(pieces), take.rate, 0.0):
             return False
         self.bus.status('Playing 1 s either side of each join.')
+        self._said = self.bus.status_text
         self.say_where_it_plays()
         self.bus.notify('transport')
         return True

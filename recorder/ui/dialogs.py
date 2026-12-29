@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDateEdit, QDialog, QDouble
                                QGridLayout, QInputDialog, QKeySequenceEdit, QLabel, QLineEdit, QMessageBox, QPlainTextEdit,
                                QPushButton, QScrollArea, QSpinBox, QWidget)
 
-from .. import __version__, audio_import, clean, dataset, devices, manifest, settings, share, transcript
+from .. import __version__, audio_import, clean, dataset, devices, manifest, settings, share, store_app, transcript
 from .. import audio_core as ac
 from ..i18n import LANGUAGES, tr
 from .actions import SPEC, key_problem, shortcut_text
@@ -24,6 +24,7 @@ from .widgets import button, clips_text, hbox, label, vbox
 
 VOICE_SLATE_URL = 'https://github.com/Fel101/fels-voice-slate'
 RELEASES_URL = f'{VOICE_SLATE_URL}/releases'
+STORE_UPDATES_URL = 'ms-windows-store://downloadsandupdates'         # the updates page of the Microsoft Store's own window
 VOICE_LAB_URL = 'https://github.com/Fel101/fels-voice-lab'
 NPC_FORGE_URL = 'https://github.com/Fel101/fels-npc-forge'
 ALTERA_URL = 'https://github.com/Fel101/fels-altera'
@@ -153,7 +154,11 @@ class Dialogs:
 
     def check_for_updates(self):
         version = tr('This is Voice Slate {version}.').format(version=__version__)
-        if QDesktopServices.openUrl(QUrl(RELEASES_URL)):
+        if store_app.packaged():
+            QDesktopServices.openUrl(QUrl(STORE_UPDATES_URL))
+            self.notice('info', 'Check for updates', version + ' ' + tr(
+                'It came from the Microsoft Store, which keeps it up to date.'))
+        elif QDesktopServices.openUrl(QUrl(RELEASES_URL)):
             self.notice('info', 'Check for updates', version + ' ' + tr(
                 'Your browser shows the newest version. Voice Slate itself makes no network connection.'))
         else:
@@ -376,7 +381,7 @@ class SettingsDialog(QDialog):
         form.addRow('Speech recognizer: Python', self.python)
         self.model = PathRow(values.get('asr_model'), self._folder,
                              tr('A faster-whisper model folder ({script} downloads one and fills this in)').format(
-                                 script=transcript.SETUP_SCRIPT))
+                                 script=tr('Suggest from audio') if store_app.packaged() else transcript.SETUP_SCRIPT))
         self.model.edit.setPlaceholderText('Optional')
         self.model.edit.textChanged.connect(self._check_recognizer)
         form.addRow('Speech recognizer: model', self.model)
@@ -391,10 +396,14 @@ class SettingsDialog(QDialog):
         self.language.setAccessibleName('Speech language')
         form.addRow('Speech language', self.language)
         layout.addLayout(form)
-        layout.addWidget(label(tr('FFmpeg (noise reduction) and the speech recognizer (draft transcripts) are optional; see '
-                                  'the README. {script} in the program folder sets the recognizer up and fills these in. The '
-                                  'program itself never goes online.').format(script=transcript.SETUP_SCRIPT), 'muted',
-                               wrap=True))
+        if store_app.packaged():
+            optional = tr('FFmpeg (noise reduction) and a speech model (draft transcripts) are optional. Suggest from audio '
+                          'downloads a speech model and fills it in here. The program goes online for nothing else.')
+        else:
+            optional = tr('FFmpeg (noise reduction) and the speech recognizer (draft transcripts) are optional; see '
+                          'the README. {script} in the program folder sets the recognizer up and fills these in. The '
+                          'program itself never goes online.').format(script=transcript.SETUP_SCRIPT)
+        layout.addWidget(label(optional, 'muted', wrap=True))
         row = hbox(spacing=8)
         row.addStretch(1)
         cancel = QPushButton('Cancel')
@@ -467,11 +476,14 @@ class SettingsDialog(QDialog):
                             '(winget install Gyan.FFmpeg).', 'amber')
 
     def _check_recognizer(self):
-        python, model = self.python.text(), self.model.text()
+        python, model = transcript.recognizer({'asr_python': self.python.text(), 'asr_model': self.model.text()})
         if transcript.available(python, model):
             self.python.say('Ready: draft transcripts are available.', 'green')
-        elif python or model:
+        elif self.python.text() or model:
             self.python.say('Both a Python and a model folder are needed, and both must exist.', 'amber')
+        elif store_app.packaged():
+            self.python.say('Not set up. Suggest from audio downloads a speech model, or type the transcript: that always '
+                            'works.', 'dim')
         else:
             self.python.say(tr('Not set up. Run {script} in the program folder to get a speech recognizer, or type the '
                                'transcript: that always works.').format(script=transcript.SETUP_SCRIPT), 'dim')

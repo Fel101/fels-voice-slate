@@ -14,7 +14,7 @@ import logging
 import sys
 from pathlib import Path
 
-from . import __version__, i18n, launch, settings
+from . import __version__, i18n, launch, settings, store_app
 from .i18n import tr
 
 NEEDS_PYSIDE = ('{app} needs PySide6 and the other requirements. Install them with:\n'
@@ -35,6 +35,7 @@ def parse(argv):
     parser.add_argument('--language', metavar='CODE',
                         help='with --setup-transcripts: the language you speak, such as en or de, or auto')
     parser.add_argument('--yes', action='store_true', help='with --setup-transcripts: do not ask before downloading')
+    parser.add_argument('--pause', action='store_true', help=argparse.SUPPRESS)     # (a console opened just for the setup)
     return parser.parse_args(argv)
 
 
@@ -46,7 +47,8 @@ def check():
     lines, missing = diagnostics.installed(data)
     print('\n'.join(lines))
     root = data.get('root') or f'{settings.default_root()}  (the default)'
-    print(f'\nClips are saved in: {root}\nSettings file: {settings.settings_path()}\nLog file: {launch.log_path()}')
+    print(f'\nClips are saved in: {root}\nSettings file: {store_app.real_path(settings.settings_path())}\n'
+          f'Log file: {store_app.real_path(launch.log_path())}')
     print('\n' + ('Everything the program needs is installed.' if not missing else 'Something it needs is missing: see above.'))
     return 1 if missing else 0
 
@@ -95,7 +97,7 @@ def start():
     except Exception:
         logging.getLogger('recorder').exception('The window could not start')
         launch.tell(tr('{app} could not start. The reason is in the log file:\n{log}').format(
-            app=settings.APP_NAME, log=launch.log_path()))
+            app=settings.APP_NAME, log=store_app.real_path(launch.log_path())))
         return 1
 
 
@@ -109,7 +111,10 @@ def main(argv=None):
     if args.shortcut:
         return make_shortcut(args.shortcut)
     if args.setup_transcripts is not None:
-        return setup_transcripts(args.setup_transcripts, args.language, args.yes)
+        code = setup_transcripts(args.setup_transcripts, args.language, args.yes)
+        if args.pause:
+            input('\nPress Enter to close this window.')
+        return code
     return start()
 
 

@@ -10,9 +10,9 @@ from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QSize, QStandardPaths, Qt, QTimer, Signal
 from PySide6.QtGui import QAccessible, QAccessibleAnnouncementEvent, QGuiApplication, QKeySequence
-from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QMenu, QWidget
+from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QWidget
 
-from .. import asr_setup, audio_import, dataset, handoff, launch, manifest, share, transcript
+from .. import asr_setup, audio_import, dataset, handoff, launch, manifest, share, store_app, transcript
 from .. import clean, settings
 from ..audio_io import list_outputs
 from ..clean import CleanError
@@ -32,7 +32,7 @@ from .palette import PALETTE
 from .roomcheck import RoomCheckDialog
 from .topbar import TopBar
 from .translate import translate_tree
-from .widgets import ElidedLabel, button, format_clock, hbox, label, vbox
+from .widgets import ElidedLabel, Menu, button, format_clock, hbox, label, vbox
 
 MIN_SIZE = QSize(1100, 600)        # 700 did not fit a 1080p screen at 150%, once the title bar and the taskbar were counted
 PREFERRED_SIZE = QSize(1440, 900)
@@ -151,27 +151,30 @@ class MainWindow(QMainWindow):
             bar.addPermanentWidget(item)
 
     def _build_menu(self):
+        """The gear menu. A laptop leaves it less than 700 pixels, so what belongs together is in menus of its own."""
         a, menu = self.actions, self.topbar.menu
-        for group in (('settings', 'import_recording', 'new_speaker', 'rename_speaker', 'speaker_details',
-                       'withdraw_speaker', 'delete_speaker'),
-                      ('move_take', 'save_copy', 'lab_handoff', 'export_manifest', 'export_dataset', 'split_take'),
-                      ('keep_selected', 'discard_selected', 'move_selected', 'discard_others'),
-                      ('load_script', 'hands_free', 'clear_script'),
-                      ('open_folder', 'back_up', 'bring_in')):
-            for name in group:
-                menu.addAction(a[name])
-            menu.addSeparator()
+
+        def fill(into, *groups):
+            for number, group in enumerate(groups):
+                if number:
+                    into.addSeparator()
+                for name in group:
+                    into.addAction(a[name])
+
+        fill(menu, ('settings', 'import_recording'))
+        menu.addSeparator()
+        fill(menu.submenu(tr('Speaker')), ('new_speaker', 'rename_speaker', 'speaker_details'),
+             ('withdraw_speaker', 'delete_speaker'))
+        fill(menu.submenu(tr('Takes')), ('move_take', 'split_take', 'discard_others'),
+             ('keep_selected', 'move_selected', 'discard_selected'))
+        fill(menu.submenu(tr('Script')), ('load_script', 'hands_free', 'clear_script'))
+        menu.addSeparator()
+        fill(menu, ('save_copy', 'lab_handoff', 'export_manifest', 'export_dataset'), ('open_folder', 'back_up', 'bring_in'),
+             ('refresh_devices', 'room_check'))
+        menu.addSeparator()
+        fill(menu.submenu(tr('Help')), ('shortcuts', 'check_for_updates', 'about'))
+        fill(menu, ('diagnostics',), ('quit',))
         menu.aboutToShow.connect(lambda: a.lab_handoff.setText(self._handoff_label()))
-        menu.addAction(a.refresh_devices)
-        menu.addAction(a.room_check)
-        menu.addSeparator()
-        help_menu = menu.addMenu(tr('Help'))
-        help_menu.addAction(a.shortcuts)
-        help_menu.addAction(a.check_for_updates)
-        help_menu.addAction(a.about)
-        menu.addAction(a.diagnostics)
-        menu.addSeparator()
-        menu.addAction(a.quit)
 
     def _connect(self):
         s, a = self.session, self.actions
@@ -247,6 +250,8 @@ class MainWindow(QMainWindow):
         a.settings.triggered.connect(self.open_settings)
         a.shortcuts.triggered.connect(self.dialogs.shortcuts)
         a.check_for_updates.triggered.connect(self.dialogs.check_for_updates)
+        if store_app.packaged():
+            a.check_for_updates.setToolTip(tr('Open the updates page of the Microsoft Store'))
         a.diagnostics.triggered.connect(self.export_diagnostics)
         a.about.triggered.connect(self.dialogs.about)
         a.quit.triggered.connect(self.close)
@@ -345,7 +350,7 @@ class MainWindow(QMainWindow):
             self._errors_shown.add(text)
             self.dialogs.notice('error', 'Something went wrong', text + '\n\n' + tr(
                 'The last action may not have finished. Your recordings are not affected. The details are in {log}').format(
-                log=launch.log_path()))
+                log=store_app.real_path(launch.log_path())))
 
     def _derived(self):
         """The measurement of the current recipe if it is ready (never starts one)."""
@@ -458,8 +463,8 @@ class MainWindow(QMainWindow):
         if not take.history.cuts:                   # all of it: no need for its mono mix, which takes a while on a long take
             self._edited_seconds = take.seconds
             return
-        segments = render.segments_of(take.mono, take.rate, take.history.edits)
-        self._edited_seconds = sum(b - a for a, b in segments) / take.rate
+        parts = render.clip_parts(take.mono, take.rate, take.history)
+        self._edited_seconds = sum(b - a for a, b in parts) / take.rate
 
     def _repaint_timelines(self):
         panel = self.editor_panel
@@ -1530,10 +1535,14 @@ class MainWindow(QMainWindow):
     def _offer_transcript_setup(self):
         """Suggest from audio was pressed with no recognizer: say so, and offer the one-time setup that gets one."""
         self.session.bus.status(transcript.not_set_up())
+        packaged = store_app.packaged()
         script = settings.program_dir() / transcript.SETUP_SCRIPT
-        if script.is_file() and self.dialogs.confirm('Set up draft transcripts?', asr_setup.offer(), yes='Open the setup',
+        if (packaged or script.is_file()) and self.dialogs.confirm('Set up draft transcripts?', asr_setup.offer(), yes='Open the setup',
                                                      no='Not now'):
-            self.dialogs.open_path(script)
+            if packaged:
+                asr_setup.open_console()
+            else:
+                self.dialogs.open_path(script)
 
     def suggest_transcript(self):
         take = self.session.current
@@ -1620,7 +1629,7 @@ class MainWindow(QMainWindow):
         """The right-click menu of the waveform at time `t`."""
         s, a = self.session, self.actions
         take, editor = s.current, s.editor
-        menu = QMenu(self)
+        menu = Menu(self)
         menu.addAction(a.punch)
         menu.addSeparator()
         for name in ('cut', 'trim', 'silence', 'fade_in', 'fade_out', 'gain'):
@@ -1646,7 +1655,7 @@ class MainWindow(QMainWindow):
         self.dialogs.popup(self.build_timeline_menu(t), pos)
 
     def build_take_menu(self, take):
-        menu = QMenu(self)
+        menu = Menu(self)
         menu.addAction('Open', lambda: self._take_picked(take))
         menu.addAction('Rename', lambda: (self._take_picked(take), self.rename_take()))
         copy = menu.addAction('Copy file path', lambda: QApplication.clipboard().setText(str(take.export_path or take.master_path)))
@@ -1660,7 +1669,7 @@ class MainWindow(QMainWindow):
                 menu.addAction('Withdraw permission...', lambda: self.withdraw([take]))
         others = [] if take.unsaved else self._other_speakers(take)
         if others:
-            move = menu.addMenu('Move to speaker')
+            move = menu.submenu('Move to speaker')
             for slug, name in others:
                 move.addAction(name, lambda checked=False, slug=slug: self._move(take, slug))
         if take.changed:
@@ -1677,7 +1686,7 @@ class MainWindow(QMainWindow):
 
     def build_selection_menu(self, takes):
         """The right-click menu of several selected takes."""
-        menu = QMenu(self)
+        menu = Menu(self)
         count = len(takes)
         menu.addAction(tr('Keep {count} takes...').format(count=count), lambda: self.keep_selected(takes))
         if all(take.kept and not take.withdrawn for take in takes):
@@ -1689,7 +1698,7 @@ class MainWindow(QMainWindow):
                            lambda: self.withdraw(permitted))
         others = self._other_speakers(takes[0])
         if others:
-            move = menu.addMenu(tr('Move {count} takes to speaker').format(count=count))
+            move = menu.submenu(tr('Move {count} takes to speaker').format(count=count))
             for slug, name in others:
                 move.addAction(name, lambda checked=False, slug=slug: self.move_selected(takes, slug))
         menu.addSeparator()
@@ -1701,7 +1710,7 @@ class MainWindow(QMainWindow):
             self.dialogs.popup(self.build_selection_menu(takes), pos)
 
     def build_speaker_menu(self):
-        menu = QMenu(self)
+        menu = Menu(self)
         menu.addAction(self.actions.rename_speaker)
         menu.addAction(self.actions.speaker_details)
         menu.addAction(self.actions.new_speaker)

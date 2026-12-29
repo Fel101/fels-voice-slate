@@ -87,10 +87,11 @@ def fetch_python(work):
     return target
 
 
-def install_packages(python):
+def install_packages(python, *lists):
+    """Install the pinned packages of these files (requirements.txt) with the copied Python's own pip."""
     (python / 'Lib' / 'EXTERNALLY-MANAGED').unlink(missing_ok=True)      # uv's marker: this copy is ours to install into
     run([python / 'python.exe', '-m', 'pip', 'install', '--disable-pip-version-check', '--no-warn-script-location',
-         '--only-binary=:all:', '-r', ROOT / 'requirements.txt'])
+         '--only-binary=:all:', *(part for name in lists or ['requirements.txt'] for part in ('-r', ROOT / name))])
 
 
 def remove(path):

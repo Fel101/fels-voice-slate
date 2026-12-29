@@ -37,8 +37,7 @@ class Drafts:
         self.worker = transcript.Worker()   # the recognizer kept running, so a draft after a cut does not reload the model
 
     def _recognizer(self):
-        data = settings.load(self.settings_file)
-        return data.get('asr_python'), data.get('asr_model')
+        return transcript.recognizer(settings.load(self.settings_file))
 
     def _language(self):
         language = settings.load(self.settings_file).get('asr_language')
@@ -86,7 +85,7 @@ class Drafts:
         def work():
             # Rendered here, in the drafts' own lane, so that a long take or many imported ones never hold up the window.
             export = lib.export_for(take, recipe)
-            segments = render.segments_of(take.mono, take.rate, recipe.edits)
+            segments = render.clip_parts(take.mono, take.rate, recipe)
             result = transcript.suggest(export, python, model, language, rate, self.worker)
             return result, segments
 
@@ -116,8 +115,11 @@ class Drafts:
     @staticmethod
     def _on_master(words, segments, rate):
         """Words with times in the edited clip, as (word, start, end) with times on the master's timeline."""
-        return [(word, round(render.edited_to_master(start, segments, rate), 3), round(render.edited_to_master(end, segments, rate), 3))
-                for word, start, end in words or ()]
+        placed = []
+        for word, start, end in words or ():
+            start, end = render.word_to_master(start, end, segments, rate)
+            placed.append((word, round(start, 3), round(end, 3)))
+        return placed
 
     def receive(self, take, text, error, replace=False, request=None, tidied=False, words=None):
         """Apply a finished draft (or its error) to the take it was made for."""

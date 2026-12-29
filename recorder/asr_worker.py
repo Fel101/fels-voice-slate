@@ -22,6 +22,7 @@ import sys
 # Silence is cut out before the model hears the clip. Without this a small model invents words over the quiet at the
 # end of a clip (or repeats "And... And..."), and can lose the first words after a pause.
 VOICE_ACTIVITY = {'min_silence_duration_ms': 500, 'speech_pad_ms': 250}
+MODEL_RATE = 16000                          # what every Whisper model hears
 
 
 def transcribe(model, audio, language, filtered):
@@ -45,6 +46,22 @@ def language_code(text):
     return text
 
 
+def without_pyav():
+    """Whether an empty module stands in for PyAV, which faster-whisper opens audio files with. The version from the Microsoft
+    Store has one (tools/build_store.py): PyAV brings video codecs under the GPL, and a draft is made from a plain WAV file."""
+    return 'av' in sys.modules and not hasattr(sys.modules['av'], 'open')
+
+
+def samples(path):
+    """The clip as the model hears it, read without PyAV. A Python that lacks it has the recorder's own packages."""
+    import soundfile
+    from scipy.signal import resample_poly
+
+    audio, rate = soundfile.read(path, dtype='float32', always_2d=True)
+    audio = audio.mean(axis=1)
+    return (audio if rate == MODEL_RATE else resample_poly(audio, MODEL_RATE, rate)).astype('float32')
+
+
 def load(model_dir):
     from faster_whisper import WhisperModel
 
@@ -53,6 +70,7 @@ def load(model_dir):
 
 def answer(model, audio, language):
     """The draft of one clip, ready to print."""
+    audio = samples(audio) if without_pyav() else audio
     try:
         text, words, info = transcribe(model, audio, language, filtered=True)
         filtered = True

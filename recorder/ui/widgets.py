@@ -3,8 +3,8 @@ import time
 
 from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QBrush, QFont, QFontMetrics, QLinearGradient, QPainter, QPen
-from PySide6.QtWidgets import (QAbstractButton, QComboBox, QFrame, QHBoxLayout, QLabel, QLayout, QPushButton, QSizePolicy,
-                               QStyle, QStyleOptionComboBox, QStylePainter, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractButton, QComboBox, QFrame, QHBoxLayout, QLabel, QLayout, QMenu, QPushButton,
+                               QSizePolicy, QStyle, QStyleOptionComboBox, QStylePainter, QVBoxLayout, QWidget)
 
 from .. import audio_core as ac
 from ..i18n import tr
@@ -153,6 +153,22 @@ def label(text='', role=None, size=None, weight=None, wrap=False):
         out.setProperty('role', role)
     out.setWordWrap(wrap)
     return out
+
+
+class Menu(QMenu):
+    """A menu that stays clear of the taskbar. On Windows, Qt fits a menu into the whole screen, and the taskbar is drawn over
+    whatever part of it is there."""
+
+    def submenu(self, title):
+        menu = Menu(title, self)
+        self.addMenu(menu)
+        return menu
+
+    def showEvent(self, event):
+        room, place = self.screen().availableGeometry(), self.geometry()
+        self.move(max(min(place.x(), room.right() + 1 - place.width()), room.x()),
+                  max(min(place.y(), room.bottom() + 1 - place.height()), room.y()))
+        super().showEvent(event)
 
 
 class Chip(QLabel):

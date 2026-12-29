@@ -5,6 +5,50 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.3] - 2026-12-29
+
+**Coming from 1.2.0 on GitHub?** You also get what 1.2.2 brought, which came out only in the
+[Microsoft Store](https://apps.microsoft.com/detail/9nm7dgzppvts): the gear menu fits on a laptop screen, the Script tab no longer squeezes
+the Keep card, and the bottom line no longer says that something is playing when it has ended. The [changelog](CHANGELOG.md) has
+the details.
+
+### Fixed
+
+- **A word beside a cut is no longer struck through by mistake.** In the new draft transcript made after a cut, the word just
+  before or after the cut could stand struck through under the waveform, although it was still in the clip. Clicking it then
+  brought the cut part back instead of selecting the word.
+- **Words, playhead and sound stay together in a clip with many cuts.** The two sides of a cut overlap by the join fade, and that
+  was not counted, so times ran 10 ms early for every cut before them. After about five cuts, clicking a word could select the
+  sound beside it. The playhead also ran behind the sound, **Play** started a little late, and **Shorten pauses** and **Auto fix**
+  cut a little early. Clips you have kept do not change.
+- **A quiet room no longer covers the list of takes.** While you recorded, the small waveform in the list was drawn far too tall
+  until your first word, as a block over the takes around it. It is now a thin line. The small waveform of a take with a very quiet
+  voice was a solid bar. It now has the shape of the voice, and stays small.
+- **The words under the waveform follow every new draft.** When a new draft transcript had another word only in the middle, the old
+  word stayed on screen. The transcript itself was right.
+- **The length after cuts is the clip's own.** The title line, and the total of the takes you selected, showed 10 ms too much for
+  every cut.
+
+## [1.2.2] - 2026-12-27
+
+This version came out only in the Microsoft Store. There was no release 1.2.1: that number went to a package that was tried and
+replaced before it came out.
+
+### Added
+
+- **A package for the Microsoft Store,** in which Windows installs, updates and removes the program. It brings the speech recognizer
+  with it, so draft transcripts only download a speech model. The installer from GitHub works as before.
+
+### Fixed
+
+- **The Script tab no longer squeezes the Keep card.** In windows about 800 to 900 high, and in the smallest, the lines under
+  **Ready to keep?** were cut off and ran into each other while that tab was open. Its list now gives way first.
+- **The gear menu fits on a laptop.** It was one list of 28 commands, taller than most laptop screens, so the taskbar covered
+  **Quit** and most of **Help**. What belongs to a speaker, to takes and to a script is now under **Speaker**, **Takes** and
+  **Script**. Every menu in the window now also stays clear of the taskbar.
+- **The bottom line no longer says that something is playing when it has ended.** It goes back to *Ready.*, and says *Paused.*
+  while a take is paused.
+
 ## [1.2.0] - 2026-12-24
 
 **Not tried yet on real devices:** Record from here has been tested with a simulated sound card, not with a real microphone and
@@ -578,7 +622,10 @@ The first public release.
 - The limiter's ceiling also holds for the saved 24 kHz file: resampling can push a peak over it, so the limiter runs
   once more after resampling.
 
-[Unreleased]: ../../compare/v1.1.0...HEAD
+[Unreleased]: ../../compare/v1.2.3...HEAD
+[1.2.3]: ../../compare/v1.2.0...v1.2.3
+[1.2.2]: ../../compare/v1.2.0...8ac24d1
+[1.2.0]: ../../compare/v1.1.0...v1.2.0
 [1.1.0]: ../../compare/v1.0.1...v1.1.0
 [1.0.1]: ../../compare/v1.0.0...v1.0.1
 [1.0.0]: ../../compare/v0.7.0...v1.0.0

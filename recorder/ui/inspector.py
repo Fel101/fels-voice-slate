@@ -664,6 +664,8 @@ class ScriptPage(QWidget):
         self.lines.setAccessibleName('The lines of the script')
         self.lines.setAccessibleDescription('Each line, with whether it has a kept clip. Choose a line to go to it')
         self.lines.setTextElideMode(Qt.TextElideMode.ElideRight)
+        self.lines.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)      # it takes what is left
+        self.lines.setMinimumHeight(96)                                     # and with less than this the page scrolls
         self.lines.itemClicked.connect(lambda item: self.session.script.go_to(self.lines.row(item)))
         self.lines.itemActivated.connect(lambda item: self.session.script.go_to(self.lines.row(item)))
         layout.addWidget(self.lines, 1)
@@ -999,21 +1001,24 @@ class RecordCard(QFrame):
 
 # ---- the panel --------------------------------------------------------------------------------------------------------
 
-def scrolling(page):
-    """A page in its own scroll area, so it scrolls by its own height and never takes the height of a taller page."""
+def scrolling(page, fill=False):
+    """A page in its own scroll area, so it scrolls by its own height and never takes the height of a taller page, or of the
+    card below it. `fill`: the page grows with the panel, for one with a list in it."""
     scroll = QScrollArea()
     scroll.setWidgetResizable(True)
     scroll.setFrameShape(QFrame.Shape.NoFrame)
     scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
     holder = QWidget()
     inner = vbox(holder, (0, 0, 8, 0))
-    inner.addWidget(page)
-    inner.addStretch(1)
+    inner.addWidget(page, 1 if fill else 0)
+    if not fill:
+        inner.addStretch(1)
     scroll.setWidget(holder)
     return scroll
 
 
 SHORT_HEIGHT = 700                  # below this, the notes in the Keep card are folded to leave room for the fields
+SHORT_HEIGHT_SCRIPT = 800           # and below this on the Script tab, to leave room for the lines of the script
 
 
 class Inspector(QWidget):
@@ -1059,8 +1064,9 @@ class Inspector(QWidget):
         self.pages = QStackedWidget()
         for page in (self.clip, self.process, self.check):
             self.pages.addWidget(scrolling(page))
-        self.pages.addWidget(self.script)           # its list scrolls by itself
+        self.pages.addWidget(scrolling(self.script, fill=True))
         self.tabs.currentChanged.connect(self.pages.setCurrentIndex)
+        self.pages.currentChanged.connect(self._fit_card)
         layout.addWidget(self.pages, 1)
         self.ready = ReadyCard(session)
         layout.addWidget(self.ready)
@@ -1105,7 +1111,11 @@ class Inspector(QWidget):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        self.ready.set_short(self.height() < SHORT_HEIGHT)
+        self._fit_card()
+
+    def _fit_card(self):
+        script = self.pages.currentIndex() == self.SCRIPT_TAB
+        self.ready.set_short(self.height() < (SHORT_HEIGHT_SCRIPT if script else SHORT_HEIGHT))
 
     def set_mode(self, mode):
         """REVIEW while a take is open, RECORDING while one is being made, IDLE when there is nothing to show."""

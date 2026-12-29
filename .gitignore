@@ -10,6 +10,7 @@ __pycache__/
 .pytest_cache/
 *.egg-info/
 build/
+build-store/
 dist/
 
 # Personal settings and recordings. These hold paths and people's voices: never commit them.

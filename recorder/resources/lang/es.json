@@ -667,6 +667,7 @@
 "Paths in the file are relative to the folder you save it in. A clip whose file has changed since it was kept is left out, and named.": "Las rutas del archivo son relativas a la carpeta donde lo guarde. Un clip cuyo archivo haya cambiado desde que se conservó se omite y se indica.",
 "Pause": "Pausa",
 "Pause that ends a take, in seconds": "Pausa que termina una toma, en segundos",
+"Paused.": "En pausa.",
 "Peak": "Pico",
 "Peak limiter": "Limitador de picos",
 "Peaks above -1 dBFS leave no headroom; the limiter keeps them under the ceiling.": "Los picos por encima de -1 dBFS no dejan margen; el limitador los mantiene bajo el techo.",
@@ -1374,5 +1375,11 @@
 "{take}: your latest changes could not be saved ({error})": "{take}: no se pudieron guardar sus últimos cambios ({error})",
 "{title}: {done} of {total}": "{title}: {done} de {total}",
 "{title}: {done} of {total}, {percent}": "{title}: {done} de {total}, {percent}",
-"{title}: {percent}": "{title}: {percent}"
+"{title}: {percent}": "{title}: {percent}",
+"Draft transcripts are not set up: press Suggest from audio to download a speech model once, or type the transcript instead.": "Los borradores de transcripción no están configurados. Pulse «Sugerir desde el audio» para descargar una vez un modelo de voz, o escriba la transcripción.",
+"Not set up. Suggest from audio downloads a speech model, or type the transcript: that always works.": "Sin configurar. «Sugerir desde el audio» descarga un modelo de voz, o escriba la transcripción: eso siempre funciona.",
+"FFmpeg (noise reduction) and a speech model (draft transcripts) are optional. Suggest from audio downloads a speech model and fills it in here. The program goes online for nothing else.": "FFmpeg (reducción de ruido) y un modelo de voz (borradores de transcripción) son opcionales. «Sugerir desde el audio» descarga un modelo de voz y lo anota aquí. El programa no se conecta a Internet para nada más.",
+"Draft transcripts need a speech model, and this computer does not have one yet.\n\nThe setup downloads one once, from Hugging Face: {models} MB for the model you choose. A window asks which model before anything is downloaded. Nothing you record is sent anywhere, and the program goes online for nothing else.\n\nOpen the setup now?": "Los borradores de transcripción necesitan un modelo de voz, y este ordenador aún no tiene ninguno.\n\nLa configuración descarga uno una sola vez, de Hugging Face: {models} MB según el modelo que elija. Una ventana pregunta qué modelo quiere antes de descargar nada. Nada de lo que grabe se envía a ninguna parte, y el programa no se conecta a Internet para nada más.\n\n¿Abrir la configuración ahora?",
+"It came from the Microsoft Store, which keeps it up to date.": "Viene de Microsoft Store, que lo mantiene actualizado.",
+"Open the updates page of the Microsoft Store": "Abre la página de actualizaciones de Microsoft Store"
 }

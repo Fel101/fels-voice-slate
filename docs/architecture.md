@@ -39,10 +39,12 @@ recorder/
   launch.py      what a windowless start needs: a log file, one copy at a time, and an error window instead of a console
   shortcut.py    the icon in the program folder, on the desktop or in the Start menu (a Windows .lnk file made through the shell's own COM interfaces)
   hotkey.py      F9 while another program is in front: Windows' RegisterHotKey, heard in Qt's event loop
+  store_app.py   what is different in the Microsoft Store's version: its own recognizer, and where a speech model goes
   resources/     the program's SVG icon, its PNG and ICO renders, and the language files
-installer/       the Inno Setup script of the Windows installer
+installer/       the Inno Setup script of the Windows installer, and the manifest of the Microsoft Store package
 tools/           shoot.py draws the screenshots; synthetic.py makes test audio and a fake capture; make_icon.py draws the icon;
-                 build_installer.py builds the installer and its SHA256SUMS; strings.py lists the text there is to translate;
+                 build_installer.py builds the installer and its SHA256SUMS; build_store.py builds the Microsoft Store package;
+                 strings.py lists the text there is to translate;
                  release_notes.py and check_release_files.py are steps of the release workflow
 tests/           the test suite
 ```
@@ -89,6 +91,11 @@ resampling to the rate of the take's purpose for export, and the limiter once mo
 peak over the ceiling (`render.finish`). Each stage is cached by what decides its output, so moving the level slider does not run
 FFmpeg again.
 
+The two sides of a join overlap by the join fade, so a clip is shorter than its kept stretches put together.
+`audio_core.join_overlaps` says by how much, for the render and for `render.clip_parts`, which lists what the clip plays with each
+stretch ending where the next one fades in. Everything that turns a time in the clip into one in the original, or back, takes
+that list (`edited_to_master`, `master_to_edited`, `word_to_master`, `join_positions`), so a long row of cuts adds up to no error.
+
 `clean.denoise` keeps the clip in step: afftdn holds the audio back and its output is only as long as its input, so the
 delay is measured (once for each FFmpeg and sample rate, on a burst of noise) and taken out, and the input is padded so the
 end of the clip gets through.
@@ -130,9 +137,11 @@ audio and of what was worked out from it. The take in front (`in_use`) and a tak
 go. Another thread can let a take go at any moment, so code that reads `take.cache` for something made from the audio reads it once.
 
 The list of takes (`ui/library.py`) is a `QListView` over a model, drawn by a delegate, so only the rows on screen cost anything.
-`Measurements.thumbnail` works out the outline of a row in the background the first time it is drawn. What it shows is
-`library.arrange`: the takes, newest first as the workspace holds them, narrowed by the filter words and by the choice above
-the list, in the order chosen there. It reads only what the takes already hold, never their audio.
+`Measurements.thumbnail` works out the outline of a row in the background the first time it is drawn. The delegate stretches it
+until its loudest sample fills the small picture, but not that of a take with nothing above -26 dBFS (`OUTLINE_FULL`): it holds no
+voice yet, and the noise of the room stays a thin line. What the list shows is `library.arrange`: the takes, newest first as the
+workspace holds them, narrowed by the filter words and by the choice above the list, in the order chosen there. It reads only
+what the takes already hold, never their audio.
 The totals beside **Takes** work the same way: `take.kept_seconds` is the kept clip's length as its sidecar says (read
 when the list loads and set at Keep), and `take.clip_seconds` is the original less its cuts, from the recipe and the
 frame count. `manifest.tally` adds up what an export would hold from the sidecars alone, without the SHA-256 check.
@@ -242,6 +251,12 @@ a test, before Inno Setup packs it (`installer/voice-slate.iss`). A real Python 
 environment there too, Qt stays a plain library that can be replaced, and virus scanners flag it less often than a frozen program.
 It installs per user, so the program folder is writable.
 
+`tools/build_store.py` makes the Microsoft Store package from the same folder and `installer/AppxManifest.xml`. Nothing in an
+installed package can be written, and new parts of the program may not be fetched later. So it brings the speech recognizer, and
+`recorder/store_app.py` sends the speech model to the package's data folder, which Windows removes with the program. Windows
+also shows a packaged program a private copy of new folders in `%APPDATA%` and `%LOCALAPPDATA%`, while a folder that is already
+there is shared. That is why `handoff.py` must only look for Voice Lab's inbox in `%LOCALAPPDATA%\Fels` and never make that folder.
+
 A release is made by `.github/workflows/release.yml` from a version tag, after the tests pass on that commit. It builds the
 installer and `SHA256SUMS`, has GitHub attest both (`actions/attest`), puts them on a draft release, and checks the draft's own
 files on another runner (`tools/check_release_files.py`) before it publishes. Voice Lab's release checks its files the same
@@ -345,8 +360,9 @@ None of these changes a kept clip, and none goes online.
   languages written without spaces. `workspace.reading_of` gives the check for a take, or None when the draft was made before the
   latest cuts, and `Drafts` asks for a new draft when that happens.
 - **The words** come from the recognizer in seconds of the edited clip, and `Drafts` stores them in seconds of the master, as the
-  edits are. `analysis.quietest_near` moves the edges of a word to the quiet beside it, because the recognizer's times are rough.
-  `ui/words.py` shows them as links in a text view, which gives the keyboard and a screen reader what they need.
+  edits are. The recognizer's times are rough, so `render.word_to_master` keeps a word in the kept part that holds its middle: an
+  edge that falls across a join would put the whole cut inside the word. `analysis.quietest_near` moves the edges of a word to the
+  quiet beside it. `ui/words.py` shows them as links in a text view, which gives the keyboard and a screen reader what they need.
 - **Splitting** (`analysis.split_ranges`, `Workspace.split_take`) makes ordinary takes with their own originals, cut in the middle of
   pauses, and leaves the long take alone. `Workspace.split_part` makes one part, writes its original and lets go of its audio;
   `split_done` lists and opens them. The window runs the parts through `Batch.split`.

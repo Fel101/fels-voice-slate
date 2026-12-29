@@ -8,14 +8,14 @@ import pytest
 import soundfile as sf
 
 pytest.importorskip('PySide6')
-from PySide6.QtCore import Qt, QTimer  # noqa: E402
-from PySide6.QtGui import QDesktopServices  # noqa: E402
+from PySide6.QtCore import QRect, Qt, QTimer  # noqa: E402
+from PySide6.QtGui import QDesktopServices, QImage, QPainter  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
-from PySide6.QtWidgets import QLabel, QMessageBox, QPushButton  # noqa: E402
+from PySide6.QtWidgets import QLabel, QMessageBox, QPushButton, QStyleOptionViewItem  # noqa: E402
 
 import ui_helpers  # noqa: E402
 from helpers import fill, record, speech  # noqa: E402
-from ui_helpers import click_row, row_point  # noqa: E402
+from ui_helpers import click_row, gear_menu, row_point  # noqa: E402
 from recorder import audio_core as ac  # noqa: E402
 from recorder import __version__, clean, transcript  # noqa: E402
 from recorder.ui import dialogs as dialog_mod  # noqa: E402
@@ -265,6 +265,77 @@ def test_a_live_outline_has_a_fixed_number_of_columns():
     rows = np.array([(0.02 * (i + 1), -0.5, 0.25 + 0.001 * i) for i in range(100)], dtype=np.float32)
     high, low = library.live_thumbnail(rows, 2.0)
     assert len(high) == len(low) == library.THUMB_COLUMNS and high.max() > 0.3 and low.min() == pytest.approx(-0.5)
+
+
+AROUND = 240                    # points of nothing above and below a row, to see what is drawn outside it
+
+
+def painted(window):
+    """The first row of the list as a picture, with AROUND points above and below it."""
+    image = QImage(320, library.ROW_HEIGHT + 2 * AROUND, QImage.Format.Format_RGB32)
+    image.fill(Qt.GlobalColor.black)
+    option = QStyleOptionViewItem()
+    option.rect = QRect(0, AROUND, image.width(), library.ROW_HEIGHT)
+    painter = QPainter(image)
+    window.library.list.itemDelegate().paint(painter, option, window.library.model.index(0))
+    painter.end()
+    return np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.width(), 4)[..., :3].astype(int)
+
+
+def bars_of(window, session, outline):
+    """Where the outline of a take is drawn: its first and last pixel in every column of the row that has any, counted from
+    the top of the row."""
+    take = session.current or record(session, 12.0)
+    window.flush()
+    take.cache.update(thumb=None, thumb_requested=True)
+    bare = painted(window)
+    take.cache['thumb'] = outline
+    drawn = np.abs(painted(window) - bare).sum(axis=2) > 12
+    return {column: (int(hit[0]) - AROUND, int(hit[-1]) - AROUND)
+            for column in range(drawn.shape[1]) if (hit := np.flatnonzero(drawn[:, column])).size}
+
+
+def tall(bars):
+    return max(bottom - top + 1 for top, bottom in bars.values())
+
+
+@pytest.mark.parametrize('loudest', [0.0, 0.0005, 0.005, 0.02, 0.3, 1.0])
+def test_the_outline_of_a_take_stays_in_its_picture_however_quiet_it_is(window, session, loudest):
+    """The smallest bar was stretched like the rest, so a silent take was drawn as a block over the takes around it."""
+    wobble = loudest * np.linspace(1.0, 0.2, library.THUMB_COLUMNS)
+    bars = bars_of(window, session, (wobble, -wobble))
+    assert min(bars) >= 14 and max(bars) < 14 + 96                                              # the picture's frame
+    assert min(top for top, _ in bars.values()) >= 12 and max(bottom for _, bottom in bars.values()) < 12 + 50
+
+
+def test_a_take_with_no_sound_in_it_is_a_thin_line(window, session):
+    flat = np.zeros(library.THUMB_COLUMNS)
+    line = bars_of(window, session, (flat, flat))
+    assert len(line) >= library.THUMB_COLUMNS and tall(line) <= 4
+    room = np.full(library.THUMB_COLUMNS, 0.004)                                                # a quiet room, -48 dBFS at most
+    assert tall(bars_of(window, session, (room, -room))) <= 7
+
+
+@pytest.mark.parametrize('loudest', [0.06, 0.3, 1.0])
+def test_a_voice_fills_the_picture_and_its_pauses_stay_thin(window, session, loudest):
+    """A quiet voice is as tall as a loud one, and is not joined up by its pauses."""
+    said = np.where(np.arange(library.THUMB_COLUMNS) < 45, loudest, 0.0)
+    bars = bars_of(window, session, (said, -said))
+    assert 42 <= tall({column: ends for column, ends in bars.items() if column < 58}) <= 46
+    assert tall({column: ends for column, ends in bars.items() if column > 66}) <= 4
+
+
+def test_a_quiet_room_does_not_cover_the_list_while_recording(window, session):
+    """Seen at the start of every recording: until the first word, the live row was a block five rows tall."""
+    record(session, 12.0)
+    window.flush()
+    hiss = np.random.default_rng(5).uniform(0.0002, 0.0009, (100, 2))
+    rows = np.column_stack([0.02 * (np.arange(100) + 1), -hiss[:, 0], hiss[:, 1]]).astype(np.float32)
+    window.library.set_live(rows[:0], 0.0)
+    bare = painted(window)
+    window.library.set_live(rows, 2.0)
+    drawn = np.flatnonzero(np.abs(painted(window) - bare).sum(axis=2).max(axis=1) > 12)
+    assert drawn.size and drawn[0] >= AROUND + 12 and drawn[-1] < AROUND + 12 + 50 and np.ptp(drawn) <= 4
 
 
 # ---- the Clip page ----------------------------------------------------------------------------------------------------
@@ -824,7 +895,7 @@ def test_check_for_updates_from_help_uses_the_browser_without_sockets(qapp, sess
     monkeypatch.setattr(QMessageBox, 'exec', lambda box: notices.append((box.windowTitle(), box.text())))
     window = MainWindow(session=session)
     window.timer.stop()
-    help_menu = next(action.menu() for action in window.topbar.menu.actions() if action.text() == 'Help')
+    help_menu = gear_menu(window, 'Help')
     updates = next(action for action in help_menu.actions() if action.text() == 'Check for updates')
     url = 'https://github.com/Fel101/fels-voice-slate/releases'
 

@@ -149,7 +149,7 @@ def _output(export, out_rate):
 
 def _cut_ops(master, rate, history, ranges):
     """Cut ranges on the edited clip (seconds) as operations on the master timeline, for History.add_step."""
-    segments = render.segments_of(master, rate, history.edits)
+    segments = render.clip_parts(master, rate, history)
     return [('cut', render.edited_to_master(a, segments, rate), render.edited_to_master(b, segments, rate), {})
             for a, b in ranges]
 

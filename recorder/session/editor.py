@@ -252,7 +252,7 @@ class Editor:
         take = self.take
         lib = self.workspace.lib
         audio = lib.before_level(take)
-        segments = render.segments_of(take.mono, take.rate, take.history.edits)
+        segments = render.clip_parts(take.mono, take.rate, take.history)
         return audio, segments
 
     def _to_master(self, ranges, segments, rate):

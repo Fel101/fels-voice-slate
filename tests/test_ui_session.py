@@ -216,6 +216,13 @@ def test_a_word_cannot_break_the_page(window, session, worded):
     assert '<four>' in window.editor_panel.words.toPlainText()
 
 
+def test_a_new_draft_that_differs_only_in_the_middle_is_shown(window, session, worded):
+    heard = [('One', 1.0, 1.4), ('twenty', 2.0, 2.4), ('three', 3.0, 3.4), ('<four>', 4.0, 4.4)]
+    session.drafts.receive(worded, 'One twenty three four', None, words=heard)
+    window.flush()
+    assert window.editor_panel.words.toPlainText() == 'One twenty three <four>'
+
+
 def test_clicking_a_word_selects_it(window, session, worded):
     click_word(window, 1)
     window.flush()
